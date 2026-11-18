@@ -629,4 +629,18 @@ try {
 - Use native HTML controls only when Ant Design does not provide a suitable component or when a documented accessibility requirement requires one.
 - Keep Ant Design component styling aligned with the application's theme using supported component props and inline styles in the owning `.tsx` file.
 
+### Git Branch and Commit Standard
+
+- Name every branch `feature/elle/<branch-name>`, using a short kebab-case description, for example `feature/elle/sync-for-you-recipes`.
+- Write the commit subject as one short line, then a blank line, then one bullet per change:
+
+```text
+fix(frontend): show latest chat recipes in the For you tab
+
+- Update the For you list whenever a chat reply returns recipes
+- Show the latest recipes when a past conversation is reopened
+```
+
+- Keep each bullet to one change. Do not push a branch to `origin` until asked.
+
 

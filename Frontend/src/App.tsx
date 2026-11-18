@@ -208,6 +208,7 @@ function App() {
       }
 
       const chatData = response.data;
+      const chatRecipes = chatData.recipes.map(mapAiRecipe);
       setCookingPlan(chatData.plan);
       setChatMessages((previous) => [
         ...previous,
@@ -217,9 +218,15 @@ function App() {
           content: chatData.reply,
           followUpOptions: chatData.followUpOptions,
           fallbackOptions: chatData.fallbackOptions,
-          recipes: chatData.recipes.map(mapAiRecipe),
+          recipes: chatRecipes,
         },
       ]);
+
+      // Keep the For you tab in sync with the latest chat results, not only after "See all".
+      if (chatRecipes.length > 0) {
+        setAiRecipes(chatRecipes);
+        setAiPreferences(chatData.plan.preferences);
+      }
     } catch (error) {
       setChatError(error instanceof Error ? error.message : 'Unable to continue the cooking conversation.');
     } finally {
@@ -266,6 +273,9 @@ function App() {
     setChatMessages(conversation.messages);
     setCookingPlan(conversation.plan);
     setChatError(null);
+    setSearchQuery(conversation.title);
+    setAiRecipes([...conversation.messages].reverse().find((chatMessage) => chatMessage.recipes?.length)?.recipes ?? []);
+    setAiPreferences(conversation.plan.preferences);
   };
 
   const handleSelectPersonalRecipe = (recipe: Recipe, recipes: Recipe[]) => {

@@ -45,6 +45,11 @@ const cuisineValueStyle: CSSProperties = {
   color: '#0D3B2E'
 };
 
+// Keeps the space while suggestions load, so the page does not jump.
+const suggestionsStyle: CSSProperties = {
+  minHeight: 33
+};
+
 const cuisineLabels: Record<CuisinePreference, string> = {
   any: 'Any cuisine',
   filipino: 'Filipino',
@@ -60,15 +65,12 @@ const getCuisineOptions = (selectedCuisine: CuisinePreference): MenuProps['items
   }))
 );
 
-export const HeroSection = ({ onSearch }: HeroSectionProps) => {
+export const HeroSection = ({
+  suggestions,
+  onSearch,
+}: HeroSectionProps) => {
   const [query, setQuery] = useState('');
   const [cuisinePreference, setCuisinePreference] = useState<CuisinePreference>('any');
-
-  const suggestions = [
-    'chicken + potatoes',
-    'pasta + tomatoes',
-    'eggs + spinach',
-  ];
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -145,8 +147,11 @@ export const HeroSection = ({ onSearch }: HeroSectionProps) => {
           </form>
 
           {/* Quick Suggestions */}
-          <div className="hero-suggestions">
-            <span className="suggestions-label">Try:</span>
+          <div
+            className="hero-suggestions"
+            style={suggestionsStyle}
+          >
+            {suggestions.length > 0 && <span className="suggestions-label">Try:</span>}
             <div className="suggestions-list">
               {suggestions.map((item) => (
                 <button

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { filterBrowseRecipes } from '../src/back-end-helpers/recipe-browse.helpers.js';
 import { getTheMealDbRecipeById, listTheMealDbRecipes, searchTheMealDbRecipes } from '../src/modules/recipes/themealdb.client.js';
+import { getListedNames, matchesCuisine } from '../src/back-end-helpers/themealdb-recipe.helpers.js';
 import type { BrowseRecipe } from '../src/modules/recipes/interfaces/BrowseRecipe.js';
+import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalRecipe.js';
 
 test('browse filters preserve recipe source, cuisine, title, and ingredient matching', () => {
   const recipes: BrowseRecipe[] = [
@@ -43,14 +45,21 @@ test('TheMealDB browse scans first letters once and caches the result', async ()
   }
 });
 
-test('TheMealDB search maps canonical English eggplant to provider ingredient names', async () => {
+test('TheMealDB search uses every name its ingredient list has for eggplant', async () => {
   const originalFetch = globalThis.fetch;
+  const searchedNames: string[] = [];
 
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     const path = url.pathname.split('/').pop();
     const ingredient = url.searchParams.get('i');
     const id = url.searchParams.get('i');
+
+    if (path === 'list.php') {
+      return new Response(JSON.stringify({ meals: [{ strIngredient: 'Egg Plants' }, { strIngredient: 'Eggs' }, { strIngredient: 'Aubergine', strDescription: 'Eggplant (US), aubergine (UK), or brinjal is a plant.' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    if (path === 'filter.php') searchedNames.push(String(ingredient));
 
     if (path === 'filter.php' && ingredient === 'Egg_Plants') {
       return new Response(JSON.stringify({ meals: [{ idMeal: '53073', strMeal: 'Eggplant Adobo' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -68,8 +77,9 @@ test('TheMealDB search maps canonical English eggplant to provider ingredient na
   };
 
   try {
-    const englishRecipes = await searchTheMealDbRecipes(['eggplant'], 'filipino');
+    const englishRecipes = await searchTheMealDbRecipes(['eggplant']);
 
+    assert.deepEqual(searchedNames, ['Egg_Plants', 'Aubergine']);
     assert.equal(englishRecipes.length, 1);
     assert.equal(englishRecipes[0]?.title, 'Eggplant Adobo');
     assert.equal(englishRecipes[0]?.ingredients[0]?.name, 'Egg Plants');
@@ -93,4 +103,21 @@ test('TheMealDB lookup skips non-numeric IDs from older saved chat recipes', asy
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('cuisine groups match both the nationality and the country name', () => {
+  const toRecipe = (area: string | null): ExternalRecipe => ({ id: '1', title: 'Dish', area, category: null, imageUrl: null, ingredients: [], steps: [] });
+  const areaNames = ['norwegian', 'norway'];
+
+  assert.equal(matchesCuisine(toRecipe('Norway'), 'western', areaNames), true);
+  assert.equal(matchesCuisine(toRecipe('Norwegian'), 'western', areaNames), true);
+  assert.equal(matchesCuisine(toRecipe('western'), 'western', []), true);
+  assert.equal(matchesCuisine(toRecipe('Thai'), 'western', areaNames), false);
+  assert.equal(matchesCuisine(toRecipe(null), 'any', []), true);
+});
+
+test('other ingredient names are read only from descriptions of that ingredient', () => {
+  assert.deepEqual(getListedNames('Scallions', 'Scallions (green onion, spring onion and salad onion) are vegetables.'), ['Scallions', 'green onion', 'spring onion', 'salad onion']);
+  assert.deepEqual(getListedNames('Beef Stock', 'Beef is meat from cattle.'), ['Beef Stock']);
+  assert.deepEqual(getListedNames('Tofu', null), ['Tofu']);
 });

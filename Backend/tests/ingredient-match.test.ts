@@ -16,6 +16,8 @@ test('products and similar words do not count as the ingredient', () => {
   assert.equal(usesIngredient('fish sauce', 'fish'), false);
   assert.equal(usesIngredient('fish sauce', 'fish sauce'), true);
   assert.equal(usesIngredient('eggplant', 'egg'), false);
+  assert.equal(usesIngredient('Egg Plants', 'egg'), false);
+  assert.equal(isSameIngredient('Egg Plants', 'eggplant'), true);
   assert.equal(usesIngredient('Tomato Ketchup', 'tomato'), false);
 });
 

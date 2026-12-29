@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCanonicalRecipeKey, getPopularRecipes } from '../src/back-end-helpers/recipe-popularity.helpers.js';
+import { getCanonicalRecipeKey, getPopularRecipes, getSearchSuggestions } from '../src/back-end-helpers/recipe-popularity.helpers.js';
 import type { BrowseRecipe } from '../src/modules/recipes/interfaces/BrowseRecipe.js';
 
 const createRecipe = (id: string, title: string): BrowseRecipe => ({ id, title, description: '', cuisine: null, imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [], steps: [], source: 'themealdb', sourceUrl: null });
@@ -17,4 +17,12 @@ test('popular recipes are ordered by saves and filled with other recipes', () =>
 
   assert.deepEqual(popularRecipes.map((recipe) => recipe.id), ['community:3', 'themealdb:1', 'themealdb:2']);
   assert.equal(recipes[0]?.id, 'themealdb:1');
+});
+
+test('search suggestions use popular recipes and leave out staples', () => {
+  const toRecipe = (id: string, names: string[]): BrowseRecipe => ({ id, title: id, description: '', cuisine: null, imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: names.map((name) => ({ name, quantity: '', isOptional: false })), steps: ['Cook.'], source: 'themealdb', sourceUrl: null });
+  const popularRecipes = [toRecipe('1', ['Salt', 'Lamb Mince', 'Romano Pepper', 'Sumac']), toRecipe('2', ['Salt'])];
+  const otherRecipes = Array.from({ length: 48 }, (_, index) => toRecipe(`other-${index}`, ['Salt']));
+
+  assert.deepEqual(getSearchSuggestions(popularRecipes, [...popularRecipes, ...otherRecipes], 3), ['lamb mince + romano pepper']);
 });

@@ -94,7 +94,7 @@ Page titles are not consistent yet; see section 8.
 
 ### Recipe photos
 
-- Always use `RecipePhoto`. When there is no photo, or a linked photo stops working, it shows "No photo available" on `photoPlaceholder`. Never show a stock photo for a user's own recipe.
+- Always use `RecipePhoto`. When there is no photo, or a linked photo stops working, it shows "No photo available" on `photoPlaceholder`. Never show a stock photo for a recipe.
 - Owners get **Add photo**, or **Change photo** and **Remove**, at the bottom right of the photo on the recipe page.
 - The photo window asks for a link first, then offers **Upload a photo** below an "or" divider. For a published recipe, it warns that a new photo sends the recipe back for review.
 
@@ -118,7 +118,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 
 | Feature | Where | How it looks and behaves |
 |---|---|---|
-| Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
+| Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and up to three suggestion pills under "Try:", taken from the ingredients of the popular recipes. When they cannot load, the row stays empty. Searching opens the chat. |
 | Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
 | Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their source tag, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. Before any search, the title is "Recipes for you" and the empty state links to Home. |

@@ -28,7 +28,6 @@ import type { ShoppingItem } from './types/interfaces/ShoppingItem';
 import type { AiChatResponse } from './types/interfaces/AiChatResponse';
 import type { AiRecipe } from './types/interfaces/AiRecipe';
 import { culinaryPalette } from './theme/themeConfig';
-import generatedRecipeImage from './assets/Rustic Herb Chicken Bowl with Fresh Garnishes.png';
 
 const appShellStyle: CSSProperties = {
   minHeight: '100vh',
@@ -53,8 +52,8 @@ const mapAiRecipe = (recipe: AiRecipe): Recipe => {
     id: recipe.id,
     title: recipe.title,
     description: `${recipe.description} ${recipe.recommendationReason}`,
-    // A community recipe without a photo says so; a stock photo would show a different dish.
-    imageUrl: recipe.imageUrl ?? (recipe.source === 'community' ? '' : generatedRecipeImage),
+    // Without a photo, the card says so; a stock photo would show a different dish.
+    imageUrl: recipe.imageUrl ?? '',
     cookingTimeMinutes: recipe.cookingTimeMinutes,
     difficulty: recipe.difficulty,
     ingredients: recipe.ingredients.map((ingredient) => ({

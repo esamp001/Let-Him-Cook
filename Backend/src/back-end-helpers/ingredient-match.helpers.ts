@@ -1,9 +1,8 @@
 import type { ExternalRecipe } from '../modules/recipes/interfaces/ExternalRecipe.js';
 import type { IngredientTranslations } from '../modules/recipes/recipe.types.js';
-import { getTheMealDbIngredientCandidates } from './themealdb-recipe.helpers.js';
 
-// "Fish sauce" is not fish, so these words must also be in the ingredient the user named.
-const productWords: readonly string[] = ['broth', 'cube', 'flour', 'ketchup', 'noodle', 'oil', 'paste', 'powder', 'sauce', 'seasoning', 'stock', 'vinegar'];
+// "Fish sauce" is not fish and "egg plant" is not egg, so these words must also be in the ingredient the user named.
+const productWords: readonly string[] = ['broth', 'cube', 'flour', 'ketchup', 'noodle', 'oil', 'paste', 'plant', 'powder', 'sauce', 'seasoning', 'stock', 'vinegar'];
 
 const meatNames: readonly string[] = ['beef', 'chicken', 'duck', 'lamb', 'pork', 'turkey'];
 
@@ -54,6 +53,18 @@ const coversMeanings = (available: string[][][], needed: string[][][]): boolean 
 };
 
 /**
+ * Name: hasSameSpelling.
+ * Returns: True when the names differ only by spaces or plurals.
+ * Parameters: first and second, ingredient names.
+ * Description: Lets "Egg Plants" match "eggplant".
+ */
+const hasSameSpelling = (first: string, second: string): boolean => {
+  const [firstSpelling, secondSpelling] = [first, second].map((name) => getIngredientWords(name).map(toSingularWord).join(''));
+
+  return firstSpelling.length > 0 && firstSpelling === secondSpelling;
+};
+
+/**
  * Name: isSameIngredient.
  * Returns: True when both names mean the same ingredient.
  * Parameters: first and second, ingredient names; translations, saved English names by word.
@@ -63,7 +74,7 @@ export const isSameIngredient = (first: string, second: string, translations: In
   const firstMeanings = getWordMeanings(first, translations);
   const secondMeanings = getWordMeanings(second, translations);
 
-  return coversMeanings(firstMeanings, secondMeanings) && coversMeanings(secondMeanings, firstMeanings);
+  return hasSameSpelling(first, second) || (coversMeanings(firstMeanings, secondMeanings) && coversMeanings(secondMeanings, firstMeanings));
 };
 
 /**
@@ -73,6 +84,8 @@ export const isSameIngredient = (first: string, second: string, translations: In
  * Description: "Pork" finds "pork belly", but "pork belly" does not find "pork", and "fish" does not find "fish sauce".
  */
 export const usesIngredient = (recipeIngredient: string, requestedIngredient: string, translations: IngredientTranslations = new Map()): boolean => {
+  if (hasSameSpelling(recipeIngredient, requestedIngredient)) return true;
+
   const recipeMeanings = getWordMeanings(recipeIngredient, translations);
   const requestedMeanings = getWordMeanings(requestedIngredient, translations);
   const requestedWords = requestedMeanings.flat(2);
@@ -85,12 +98,10 @@ export const usesIngredient = (recipeIngredient: string, requestedIngredient: st
  * Name: countMatchedIngredients.
  * Returns: How many of the requested ingredients the recipe uses.
  * Parameters: recipe from any source; requestedIngredients from the cooking plan; translations, saved English names by word.
- * Description: Compares ingredient names in code, so matches are never guessed by AI. Also accepts the names TheMealDB uses.
+ * Description: Compares ingredient names in code, so matches are never guessed by AI.
  */
 export const countMatchedIngredients = (recipe: ExternalRecipe, requestedIngredients: string[], translations: IngredientTranslations = new Map()): number => {
-  return requestedIngredients.filter((requested) => (
-    [requested, ...getTheMealDbIngredientCandidates(requested)].some((candidate) => recipe.ingredients.some(({ name }) => usesIngredient(name, candidate, translations)))
-  )).length;
+  return requestedIngredients.filter((requested) => recipe.ingredients.some(({ name }) => usesIngredient(name, requested, translations))).length;
 };
 
 /**

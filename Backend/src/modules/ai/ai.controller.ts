@@ -1,20 +1,22 @@
 import type { RequestHandler } from 'express';
 import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type CookingPlan, type FallbackChoice } from './ai.types.js';
 import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ollama.client.js';
-import { getTheMealDbRecipeById, searchTheMealDbRecipes, searchTheMealDbRecipesByCuisine } from '../recipes/themealdb.client.js';
+import { findTheMealDbIngredientNames, getTheMealDbRecipeById, listTheMealDbAreaNames, listTheMealDbRecipes, searchTheMealDbRecipes } from '../recipes/themealdb.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
-import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
+import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, isSameIngredient, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
 import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
 import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
 import { matchesCuisine } from '../../back-end-helpers/themealdb-recipe.helpers.js';
 import { listPublishedCommunityRecipes } from '../recipes/recipe.repository.js';
+import { listCuisineCountries } from '../recipes/cuisine-country.repository.js';
 import { findIngredientTranslations, saveIngredientTranslation } from '../recipes/ingredient-translation.repository.js';
 import type { IngredientTranslations } from '../recipes/recipe.types.js';
 import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
 import { translateTagalogWord } from '../recipes/wiktionary.client.js';
 
 const maxLookupsPerSearch = 10;
+const maxCuisineRecipes = 100;
 
 // File Helpers
 // Looks up each new word of the published recipes once, so later searches only read the database.
@@ -37,16 +39,31 @@ const getIngredientTranslations = async (communityRecipes: ExternalRecipe[], req
   return translations;
 };
 
+// TheMealDB can use another name, such as "Aubergine" for eggplant. Its names count as the user's ingredient.
+const addTheMealDbNames = async (translations: IngredientTranslations, ingredients: string[]): Promise<IngredientTranslations> => {
+  const extendedTranslations = new Map(translations);
+
+  for (const ingredient of ingredients) {
+    for (const name of await findTheMealDbIngredientNames(ingredient)) {
+      const [word, ...otherWords] = getIngredientWords(name);
+      if (word && otherWords.length === 0 && !isSameIngredient(name, ingredient)) extendedTranslations.set(word, [...(extendedTranslations.get(word) ?? []), ingredient]);
+    }
+  }
+
+  return extendedTranslations;
+};
+
 const searchRecipes = async (ingredients: string[], cuisine: CookingPlan['cuisine'], rankingIngredients = ingredients) => {
   const publishedRecipes = (await listPublishedCommunityRecipes()).map(toCommunitySourceRecipe);
-  const translations = await getIngredientTranslations(publishedRecipes, rankingIngredients);
-  const communityRecipes = publishedRecipes
-    .filter((recipe) => matchesCuisine(recipe, cuisine) && (ingredients.length === 0 || countMatchedIngredients(recipe, ingredients, translations) > 0));
-  const mealDbRecipes = ingredients.length > 0
-    ? await searchTheMealDbRecipes(ingredients, cuisine)
-    : await searchTheMealDbRecipesByCuisine(cuisine);
+  const translations = await addTheMealDbNames(await getIngredientTranslations(publishedRecipes, rankingIngredients), rankingIngredients);
+  const areaNames = cuisine === 'any' ? [] : await listTheMealDbAreaNames(await listCuisineCountries(cuisine));
+  const communityRecipes = publishedRecipes.filter((recipe) => ingredients.length === 0 || countMatchedIngredients(recipe, ingredients, translations) > 0);
+  const mealDbRecipes = ingredients.length > 0 ? await searchTheMealDbRecipes(ingredients) : await listTheMealDbRecipes();
+  const recipes = [...communityRecipes, ...mealDbRecipes].filter((recipe) => matchesCuisine(recipe, cuisine, areaNames));
+  const rankedRecipes = rankByIngredients(recipes, rankingIngredients, translations);
 
-  return { recipes: rankByIngredients([...communityRecipes, ...mealDbRecipes], rankingIngredients, translations), translations };
+  // A whole cuisine can have hundreds of recipes, which is too many for one chat reply.
+  return { recipes: ingredients.length > 0 ? rankedRecipes : rankedRecipes.slice(0, maxCuisineRecipes), translations };
 };
 
 const describeRecipes = async (plan: CookingPlan, recipes: ExternalRecipe[], translations: IngredientTranslations) => {

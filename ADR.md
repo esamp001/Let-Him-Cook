@@ -431,3 +431,29 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - The first search after new recipes are published is slower. Each search looks up at most 10 new words, and Wiktionary limits how often it can be asked.
 - Words with several meanings keep all of them, so a wrong match is possible but unlikely.
 - Every search reads all published community recipes. Search in the database if the catalog grows large.
+
+## ADR 0020: Take suggestions, cuisine groups, and ingredient names from data
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Some application data was fixed in the code. The "Try:" searches on Home never changed. A TheMealDB recipe without a photo showed a stock chicken dish. The cuisine groups named seven nationalities each, but TheMealDB also uses country names, so recipes from "United States", "France", and "India" were never found. Eggplant had its own hand-written name rule.
+
+**Decision:**
+
+- **Suggestions:** built from the first two ingredients of each popular recipe, without staples that more than 5% of all recipes use. When popular recipes cannot load, no suggestions show.
+- **Missing photos:** every recipe without a photo shows "No photo available".
+- **Cuisine groups:** the `cuisine_countries` table says which country belongs to which cuisine. TheMealDB's own country list gives the nationality and country names to match. The seed adds missing countries and never changes existing rows.
+- **Ingredient names:** taken from TheMealDB's ingredient list and its descriptions, such as "Eggplant (US), aubergine (UK)".
+- **Whole-cuisine searches:** read the cached catalog instead of one request per recipe, and show at most 100 recipes.
+
+**Alternatives considered:**
+
+- **Longer lists in the code:** every change would still need a code edit.
+- **Get the groups from TheMealDB:** it lists countries but does not say which are Asian or Western.
+
+**Consequences:**
+
+- Run `npm run seed:run` after migrating. Without the seed, Asian, Italian, and Western searches find only community recipes.
+- Countries without a group, such as Mexico and Turkey, and recipes without an area only appear for "Any cuisine".
+- Matching rules, such as "fish sauce is not fish", stay in the code because they are rules and not records.

@@ -1,12 +1,16 @@
 import { env } from '../../config/env.js';
-import { cuisineAreas, getTheMealDbIngredientCandidates, matchesCuisine, normalizeIngredientName, rankRecipes, readText, toExternalRecipe } from '../../back-end-helpers/themealdb-recipe.helpers.js';
+import { isSameIngredient, usesIngredient } from '../../back-end-helpers/ingredient-match.helpers.js';
+import { getListedNames, readText, toExternalRecipe } from '../../back-end-helpers/themealdb-recipe.helpers.js';
 import { mealDbResponseSchema } from './recipe.schemas.js';
 import type { ExternalRecipe } from './interfaces/ExternalRecipe.js';
+import type { ListedIngredient } from './interfaces/ListedIngredient.js';
 
-let ingredientNamesPromise: Promise<string[]> | null = null;
+let listedIngredientsCache: ListedIngredient[] | null = null;
+let listedAreasCache: Record<string, unknown>[] | null = null;
 let browseRecipesCache: { expiresAt: number; recipes: ExternalRecipe[] } | null = null;
 let browseRecipesPromise: Promise<ExternalRecipe[]> | null = null;
 const browseCacheTtlMs = 60 * 60 * 1_000;
+const maxCloserKinds = 5;
 const mealDbAlphabet = 'abcdefghijklmnopqrstuvwxyz';
 
 const getMeals = async (path: string) => {
@@ -20,39 +24,44 @@ const getMeals = async (path: string) => {
   return payload.meals ?? [];
 };
 
-const getTheMealDbIngredientNames = () => {
-  if (!ingredientNamesPromise) {
-    ingredientNamesPromise = getMeals('list.php?i=list')
-      .then((ingredientList) => ingredientList
-        .map((meal) => readText(meal, 'strIngredient'))
-        .filter((candidate): candidate is string => candidate !== null));
-  }
+const getListedIngredients = async (): Promise<ListedIngredient[]> => {
+  if (listedIngredientsCache) return listedIngredientsCache;
 
-  return ingredientNamesPromise;
+  const listedIngredients = (await getMeals('list.php?i=list')).flatMap((meal) => {
+    const name = readText(meal, 'strIngredient');
+    return name ? [{ name, names: getListedNames(name, readText(meal, 'strDescription')) }] : [];
+  });
+
+  listedIngredientsCache = listedIngredients;
+  return listedIngredients;
 };
 
-const findTheMealDbIngredient = async (ingredient: string) => {
-  const requestedName = normalizeIngredientName(ingredient);
-  const ingredientNames = await getTheMealDbIngredientNames();
+export const findTheMealDbIngredientNames = async (requestedIngredient: string): Promise<string[]> => {
+  const listedIngredients = await getListedIngredients();
+  const sameIngredients = listedIngredients.filter(({ names }) => names.some((name) => isSameIngredient(name, requestedIngredient)));
+  if (sameIngredients.length > 0) return sameIngredients.map(({ name }) => name);
 
-  return ingredientNames.find((candidate) => normalizeIngredientName(candidate) === requestedName) ?? ingredient;
+  // Without an exact name, use closer kinds of it, such as "Pork belly slices" for "pork belly".
+  const closerKinds = listedIngredients.filter(({ name }) => usesIngredient(name, requestedIngredient)).slice(0, maxCloserKinds);
+  return closerKinds.length > 0 ? closerKinds.map(({ name }) => name) : [requestedIngredient];
+};
+
+// Recipes use a nationality ("Norwegian") or a country ("Norway") as their area, so both names are returned.
+export const listTheMealDbAreaNames = async (countries: string[]): Promise<string[]> => {
+  listedAreasCache ??= await getMeals('list.php?a=list');
+
+  return listedAreasCache
+    .filter((area) => countries.includes(readText(area, 'strCountry') ?? ''))
+    .flatMap((area) => [readText(area, 'strArea'), readText(area, 'strCountry')])
+    .filter((name): name is string => name !== null)
+    .map((name) => name.toLowerCase());
 };
 
 const searchMealSummariesByIngredient = async (requestedIngredient: string) => {
-  const providerIngredients = getTheMealDbIngredientCandidates(requestedIngredient);
   const summaries: Awaited<ReturnType<typeof getMeals>> = [];
 
-  for (const ingredient of providerIngredients) {
+  for (const ingredient of await findTheMealDbIngredientNames(requestedIngredient)) {
     summaries.push(...await getMeals(`filter.php?i=${encodeURIComponent(ingredient.replace(/\s+/g, '_'))}`));
-  }
-
-  if (summaries.length === 0) {
-    // TheMealDB uses its own ingredient spelling. Resolve "sprout beans" to
-    // "Bean Sprouts", for example, only when the original search has no match.
-    const providerIngredient = await findTheMealDbIngredient(requestedIngredient);
-    if (!providerIngredients.includes(providerIngredient)) {
-      summaries.push(...await getMeals(`filter.php?i=${encodeURIComponent(providerIngredient.replace(/\s+/g, '_'))}`));
-    }
   }
 
   return summaries;
@@ -87,7 +96,7 @@ export const listTheMealDbRecipes = async (): Promise<ExternalRecipe[]> => {
   }
 };
 
-export const searchTheMealDbRecipes = async (ingredients: string[], cuisine = 'any'): Promise<ExternalRecipe[]> => {
+export const searchTheMealDbRecipes = async (ingredients: string[]): Promise<ExternalRecipe[]> => {
   const requestedIngredients = ingredients.map((ingredient) => ingredient.trim()).filter(Boolean);
 
   if (requestedIngredients.length === 0) return [];
@@ -134,8 +143,7 @@ export const searchTheMealDbRecipes = async (ingredients: string[], cuisine = 'a
     details.push(meals[0] ? toExternalRecipe(meals[0]) : null);
   }
 
-  const recipes = details.filter((recipe): recipe is ExternalRecipe => Boolean(recipe && recipe.ingredients.length > 0 && recipe.steps.length > 0));
-  return rankRecipes(recipes.filter((recipe) => matchesCuisine(recipe, cuisine)), cuisine, ingredientMatchCounts);
+  return details.filter((recipe): recipe is ExternalRecipe => Boolean(recipe && recipe.ingredients.length > 0 && recipe.steps.length > 0));
 };
 
 export const getTheMealDbRecipeById = async (id: string): Promise<ExternalRecipe | null> => {
@@ -146,25 +154,4 @@ export const getTheMealDbRecipeById = async (id: string): Promise<ExternalRecipe
   const recipe = meals[0] ? toExternalRecipe(meals[0]) : null;
 
   return recipe && recipe.ingredients.length > 0 && recipe.steps.length > 0 ? recipe : null;
-};
-
-export const searchTheMealDbRecipesByCuisine = async (cuisine: string): Promise<ExternalRecipe[]> => {
-  const areas = cuisineAreas[cuisine] ?? [];
-
-  if (areas.length === 0) return [];
-
-  const summaryGroups: Awaited<ReturnType<typeof getMeals>>[] = [];
-  for (const area of areas) {
-    summaryGroups.push(await getMeals(`filter.php?a=${encodeURIComponent(area)}`));
-  }
-  const ids = [...new Set(summaryGroups.flat().map((meal) => readText(meal, 'idMeal')).filter((id): id is string => Boolean(id)))];
-  const details: (ExternalRecipe | null)[] = [];
-  for (const id of ids) {
-    const meals = await getMeals(`lookup.php?i=${encodeURIComponent(id)}`);
-    details.push(meals[0] ? toExternalRecipe(meals[0]) : null);
-  }
-
-  return details
-    .filter((recipe): recipe is ExternalRecipe => Boolean(recipe && recipe.ingredients.length > 0 && recipe.steps.length > 0))
-    .filter((recipe) => matchesCuisine(recipe, cuisine));
 };

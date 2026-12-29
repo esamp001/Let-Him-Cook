@@ -1,16 +1,6 @@
 import type { ExternalRecipe } from '../modules/recipes/interfaces/ExternalRecipe.js';
 import type { ExternalRecipeIngredient } from '../modules/recipes/interfaces/ExternalRecipeIngredient.js';
-
-export const cuisineAreas: Record<string, readonly string[]> = {
-  filipino: ['filipino'],
-  asian: ['chinese', 'japanese', 'korean', 'malaysian', 'thai', 'vietnamese', 'indian'],
-  italian: ['italian'],
-  western: ['american', 'british', 'canadian', 'french', 'greek', 'irish', 'spanish'],
-} as const;
-
-const theMealDbIngredientOverrides: Record<string, readonly string[]> = {
-  eggplant: ['Egg Plants', 'Aubergine'],
-} as const;
+import { isSameIngredient } from './ingredient-match.helpers.js';
 
 /**
  * Name: readText.
@@ -74,57 +64,30 @@ export const toExternalRecipe = (meal: Record<string, unknown>): ExternalRecipe 
 };
 
 /**
- * Name: normalizeIngredientName.
- * Returns: A sorted, singularized ingredient name.
- * Parameters: ingredient text to normalize.
- * Description: Matches differently ordered or pluralized provider ingredient names.
+ * Name: getListedNames.
+ * Returns: The ingredient's name, followed by other names for it.
+ * Parameters: name and description of an ingredient in TheMealDB's list.
+ * Description: Reads openings such as "Eggplant (US), aubergine (UK), or brinjal is a plant". An opening that does not include the ingredient's own name describes something else and is ignored.
  */
-export const normalizeIngredientName = (ingredient: string) => ingredient
-  .toLowerCase()
-  .split(/[^a-z0-9]+/)
-  .filter(Boolean)
-  .map((word) => word.endsWith('s') ? word.slice(0, -1) : word)
-  .sort()
-  .join(' ');
+export const getListedNames = (name: string, description: string | null): string[] => {
+  const [opening = ''] = (description ?? '').slice(0, 250).split(/\s(?:is|are)\s/);
+  const openingNames = opening
+    .split(/[(),;]|\s(?:or|and)\s/)
+    .map((openingName) => openingName.replace(/^\s*(?:or|and)\s/, '').trim())
+    .filter(Boolean);
 
-/**
- * Name: getTheMealDbIngredientCandidates.
- * Returns: Provider ingredient names to query for a user-supplied ingredient.
- * Parameters: Canonical English ingredient name from the validated cooking plan.
- * Description: Expands provider-specific vocabulary differences without changing ordinary ingredients.
- */
-export const getTheMealDbIngredientCandidates = (ingredient: string): readonly string[] => (
-  theMealDbIngredientOverrides[normalizeIngredientName(ingredient)] ?? [ingredient]
-);
-
-/**
- * Name: matchesCuisine.
- * Returns: Whether the recipe's area matches the requested cuisine.
- * Parameters: external recipe and requested cuisine.
- * Description: Applies the cuisine filter. TheMealDB lists an area, and community recipes list the cuisine itself.
- */
-export const matchesCuisine = (recipe: ExternalRecipe, cuisine: string) => {
-  if (cuisine === 'any') return true;
-  const area = recipe.area?.toLowerCase() ?? '';
-  return area === cuisine || (cuisineAreas[cuisine] ?? []).includes(area);
+  return openingNames.some((openingName) => isSameIngredient(openingName, name)) ? [...new Set([name, ...openingNames])] : [name];
 };
 
 /**
- * Name: rankRecipes.
- * Returns: A new recipe array sorted by ingredient matches and preferred area.
- * Parameters: recipes, requested cuisine, and match counts by recipe ID.
- * Description: Ranks candidate recipes while preserving the input array.
+ * Name: matchesCuisine.
+ * Returns: Whether the recipe belongs to the requested cuisine.
+ * Parameters: recipe from any source; requested cuisine; areaNames, the lowercase TheMealDB areas of that cuisine.
+ * Description: TheMealDB recipes list an area, and community recipes list the cuisine itself.
  */
-export const rankRecipes = (recipes: ExternalRecipe[], cuisine: string, ingredientMatchCounts: Map<string, number>) => {
-  const preferredAreas = cuisineAreas[cuisine] ?? [];
+export const matchesCuisine = (recipe: ExternalRecipe, cuisine: string, areaNames: string[]): boolean => {
+  if (cuisine === 'any') return true;
 
-  return [...recipes].sort((first, second) => {
-    const ingredientDifference = (ingredientMatchCounts.get(second.id) ?? 0) - (ingredientMatchCounts.get(first.id) ?? 0);
-
-    if (ingredientDifference !== 0) return ingredientDifference;
-
-    const firstMatches = preferredAreas.includes(first.area?.toLowerCase() ?? '') ? 1 : 0;
-    const secondMatches = preferredAreas.includes(second.area?.toLowerCase() ?? '') ? 1 : 0;
-    return secondMatches - firstMatches;
-  });
+  const area = recipe.area?.toLowerCase() ?? '';
+  return area === cuisine || areaNames.includes(area);
 };

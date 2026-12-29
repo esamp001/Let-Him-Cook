@@ -1,12 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { Button, Col, Row, Skeleton } from 'antd';
 import { RecipeCard } from './RecipeCard';
-import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
-import type { ApiResponse } from '../types/interfaces/ApiResponse';
-import type { BrowseRecipe } from '../types/interfaces/BrowseRecipe';
 import type { PopularRecipesProps } from '../types/interfaces/PopularRecipesProps';
-import type { Recipe } from '../types/interfaces/Recipe';
 import { culinaryPalette } from '../theme/themeConfig';
 
 const popularRecipeCount = 4;
@@ -68,42 +64,13 @@ const styles: Record<string, CSSProperties> = {
 };
 
 export const PopularRecipes = ({
+  recipes,
+  isLoading,
+  error,
+  onRetry,
   onSelectRecipe,
   onViewAll,
 }: PopularRecipesProps) => {
-  const [popularRecipes, setPopularRecipes] = useState<Recipe[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
-
-  useEffect(() => {
-    const abortController = new AbortController();
-
-    const loadPopularRecipes = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const apiResponse = await fetch('/api/v1/recipes/popular', { signal: abortController.signal });
-        const response = await apiResponse.json() as ApiResponse<{ recipes: BrowseRecipe[] }>;
-
-        if (!apiResponse.ok || !response.data) {
-          throw new Error(response.error?.message ?? 'Unable to load popular recipes.');
-        }
-
-        setPopularRecipes(response.data.recipes.map(toBrowseUiRecipe));
-      } catch (requestError) {
-        if (abortController.signal.aborted) return;
-        setError(requestError instanceof Error ? requestError.message : 'Unable to load popular recipes.');
-      } finally {
-        if (!abortController.signal.aborted) setIsLoading(false);
-      }
-    };
-
-    void loadPopularRecipes();
-    return () => abortController.abort();
-  }, [retryKey]);
-
   return (
     <section style={styles.section}>
       <div style={styles.container}>
@@ -121,7 +88,7 @@ export const PopularRecipes = ({
         {error ? (
           <div style={styles.messagePanel}>
             <p style={styles.messageText}>{error}</p>
-            <Button onClick={() => setRetryKey((previousKey) => previousKey + 1)}>Try again</Button>
+            <Button onClick={onRetry}>Try again</Button>
           </div>
         ) : isLoading ? (
           <Row
@@ -149,9 +116,9 @@ export const PopularRecipes = ({
               </Col>
             ))}
           </Row>
-        ) : popularRecipes.length > 0 ? (
+        ) : recipes.length > 0 ? (
           <Row gutter={[24, 24]}>
-            {popularRecipes.map((recipe) => (
+            {recipes.map((recipe) => (
               <Col
                 key={recipe.id}
                 {...cardColumns}

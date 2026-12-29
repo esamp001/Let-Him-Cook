@@ -3,7 +3,7 @@ import { message } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { buildLoginPath } from '../front-end-helpers/auth-redirect.helpers';
-import { isSameRecipeId } from '../front-end-helpers/favorites.helpers';
+import { getCanonicalRecipeKey, isSameRecipeId } from '../front-end-helpers/favorites.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { ProviderProps } from '../types/interfaces/ProviderProps';
@@ -15,7 +15,29 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [favorites, setFavorites] = useState<SavedRecipe[]>([]);
+  const [saveCounts, setSaveCounts] = useState<Record<string, number>>({});
   const userId = currentUser?.id;
+
+  // Save counts are public, so guests see them too.
+  useEffect(() => {
+    const loadSaveCounts = async () => {
+      try {
+        const apiResponse = await fetch('/api/v1/recipes/save-counts');
+        const response = await apiResponse.json() as ApiResponse<{ saveCounts: Record<string, number> }>;
+
+        if (!apiResponse.ok || !response.data) {
+          throw new Error(response.error?.message ?? 'Unable to load save counts.');
+        }
+
+        setSaveCounts(response.data.saveCounts);
+      } catch {
+        // Counts are extra detail; without them the hearts still work, so no error is shown.
+        setSaveCounts({});
+      }
+    };
+
+    void loadSaveCounts();
+  }, []);
 
   // Reload favorites whenever a different user signs in, and clear them on sign-out.
   useEffect(() => {
@@ -44,6 +66,8 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
 
   const isFavorite = useCallback((recipeId: string) => favorites.some((favorite) => isSameRecipeId(favorite.recipeKey, recipeId)), [favorites]);
 
+  const getSaveCount = useCallback((recipeId: string) => saveCounts[getCanonicalRecipeKey(recipeId)] ?? 0, [saveCounts]);
+
   const toggleFavorite = useCallback(async (recipe: Recipe) => {
     if (!userId) {
       message.info('Sign in to save recipes you love.');
@@ -61,12 +85,15 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ recipe }),
         });
-      const response = await apiResponse.json() as ApiResponse<{ recipeKey: string; saved: boolean }>;
+      const response = await apiResponse.json() as ApiResponse<{ recipeKey: string; saved: boolean; saveCount: number }>;
 
       if (!apiResponse.ok || !response.data) {
         throw new Error(response.error?.message ?? 'Unable to update your saved recipes.');
       }
 
+      const { saveCount } = response.data;
+
+      setSaveCounts((previousSaveCounts) => ({ ...previousSaveCounts, [getCanonicalRecipeKey(recipe.id)]: saveCount }));
       setFavorites((previousFavorites) => savedFavorite
         ? previousFavorites.filter((favorite) => favorite.recipeKey !== savedFavorite.recipeKey)
         : [{ recipeKey: recipe.id, recipe, savedAt: new Date().toISOString() }, ...previousFavorites]);
@@ -76,7 +103,7 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
     }
   }, [favorites, location.pathname, location.search, navigate, userId]);
 
-  const contextValue = useMemo(() => ({ favorites, isFavorite, toggleFavorite }), [favorites, isFavorite, toggleFavorite]);
+  const contextValue = useMemo(() => ({ favorites, getSaveCount, isFavorite, toggleFavorite }), [favorites, getSaveCount, isFavorite, toggleFavorite]);
 
   return (
     <FavoritesContext.Provider value={contextValue}>

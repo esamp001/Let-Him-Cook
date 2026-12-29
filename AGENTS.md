@@ -148,7 +148,7 @@ Use versioned REST endpoints when appropriate, with `/api/v1` as the initial API
 
 Examples:
 - `POST /api/v1/ai/chat`
-- `GET /api/v1/recipes`
+- `GET /api/v1/recipes`, `GET /api/v1/recipes/popular`, `GET /api/v1/recipes/save-counts`
 - `POST /api/v1/auth/sign-in`, `GET /api/v1/auth/me`
 - `GET /api/v1/community/my-recipes`, `POST /api/v1/community/recipes/:recipeId/submit`
 - `GET /api/v1/shopping-list/items`, `PATCH /api/v1/shopping-list/items/:itemId`
@@ -336,7 +336,7 @@ Let Him Cook grows its Filipino recipe coverage through community contributions.
 
 ### Community Feedback
 
-- A favorite or save is private to the user and must not be treated as a global quality vote.
+- Who saved a recipe is private. Only the total number of saves is public, and only for TheMealDB and published community recipes. Totals choose the Popular recipes on Home; they must not outrank ingredient matching in chat results.
 - Allow at most one `helpful` or `not_helpful` reaction per authenticated user per recipe; users may change or remove their reaction.
 - Keep `not_helpful` separate from a report. Reports require a reason such as incorrect recipe, not Filipino, unsafe, spam, or copyright concern.
 - Negative feedback may lower a recipe's ranking and flag it for moderator review when defined thresholds are met. It must not automatically delete a recipe.

@@ -22,6 +22,7 @@ Use `culinaryPalette` names, never new hex values.
 | `primary` | `#0D3B2E` | Primary buttons, active tab and nav item, links |
 | `primaryHover` | `#134E4A` | Hover state of primary items |
 | `accent` | `#EA580C` | Saved heart, logo accent. Icons and large text only |
+| `accentOnPhoto` | `#FF8A4C` | Saved heart on the dark button over a recipe photo |
 | `pageBackground` | `#FAF9F6` | Page background |
 | `surface` | `#FFFFFF` | Cards, inputs, navigation |
 | `surfaceMuted`, `warmSurface` | `#EFECE6`, `#F4EFE6` | Quiet panels |
@@ -87,6 +88,7 @@ Page titles are not consistent yet; see section 8.
 ### Recipe cards
 
 - Always use `RecipeCard`, so photo, heart, source tag, title, time, and difficulty match everywhere.
+- The heart button shows how many people saved the recipe, such as `129` or `1.2K`. With no saves it shows only the heart, never `0`.
 - Say so when a value is missing ("Time not listed"). Never invent one.
 
 ### States
@@ -103,6 +105,7 @@ Every list handles all four:
 | Feature | Where | How it looks and behaves |
 |---|---|---|
 | Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
+| Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
 | Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
@@ -125,7 +128,6 @@ Every list handles all four:
 These exist today. Do not copy them. Remove a line when it is fixed.
 
 - Page titles vary: 22px on Recipes, 26px on Shopping List, 30px on Moderation, 32px on recipe details, and Ant Design's default on My recipes. One size still has to be chosen.
-- The heart button on recipe cards and recipe details is labeled "Save to favorites" but "Remove from saved recipes" once saved.
 - Notifications use two systems: Ant Design `message` in most places, and the custom `toast` on My recipes, the shopping list, and recipe details.
 - Moderation shows a spinner while loading instead of `Skeleton` shapes.
 - Recipe loading cards use an 8px radius; real cards use 16px.

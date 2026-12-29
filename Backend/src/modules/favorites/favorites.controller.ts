@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
-import { deleteSavedRecipe, listSavedRecipes, saveRecipe } from './favorites.repository.js';
+import { getCanonicalRecipeKey } from '../../back-end-helpers/recipe-popularity.helpers.js';
+import { deleteSavedRecipe, listRecipeSaveCounts, listSavedRecipes, saveRecipe } from './favorites.repository.js';
 import { recipeKeyParamsSchema, saveFavoriteRequestSchema } from './favorites.schemas.js';
 import type { SavedRecipe } from './interfaces/SavedRecipe.js';
 
@@ -43,10 +44,13 @@ export const addFavorite: RequestHandler = async (request, response, next) => {
 
   const { recipe } = parsedRequest.data;
 
+  let saveCounts: Record<string, number> = {};
+
   try {
     await saveRecipe(authUser.id, recipe);
+    saveCounts = await listRecipeSaveCounts();
 
-    response.status(200).json({ data: { recipeKey: recipe.id, saved: true } });
+    response.status(200).json({ data: { recipeKey: recipe.id, saved: true, saveCount: saveCounts[getCanonicalRecipeKey(recipe.id)] ?? 0 } });
   } catch (error) {
     next(error);
   }
@@ -73,10 +77,13 @@ export const removeFavorite: RequestHandler = async (request, response, next) =>
 
   const { recipeKey } = parsedParams.data;
 
+  let saveCounts: Record<string, number> = {};
+
   try {
     await deleteSavedRecipe(authUser.id, recipeKey);
+    saveCounts = await listRecipeSaveCounts();
 
-    response.status(200).json({ data: { recipeKey, saved: false } });
+    response.status(200).json({ data: { recipeKey, saved: false, saveCount: saveCounts[getCanonicalRecipeKey(recipeKey)] ?? 0 } });
   } catch (error) {
     next(error);
   }

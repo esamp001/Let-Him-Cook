@@ -270,7 +270,7 @@ const RecipeDetailPage = ({
             type="button"
             style={styles.favoriteButton}
             onClick={() => void toggleFavorite(recipe)}
-            aria-label={favorite ? 'Remove from saved recipes' : 'Save to favorites'}
+            aria-label={favorite ? 'Remove from saved recipes' : 'Save recipe'}
             aria-pressed={favorite}
           >
             {favorite ? (

@@ -4,6 +4,7 @@ export const culinaryPalette = {
   primary: '#0D3B2E',
   primaryHover: '#134E4A',
   accent: '#EA580C',
+  accentOnPhoto: '#FF8A4C',
   pageBackground: '#FAF9F6',
   surface: '#FFFFFF',
   surfaceMuted: '#EFECE6',

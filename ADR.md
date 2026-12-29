@@ -287,3 +287,23 @@ This file records every feature and significant decision: what we chose, why, an
 - All tabs in the app look the same.
 - Every new tab needs a fitting icon.
 - The number of saved recipes is visible only after opening the tab.
+
+## ADR 0015: Show public save counts and use them for Popular recipes
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Popular recipes on Home were fixed sample records, and nothing showed how many people had saved a recipe. Saves were previously not allowed to count as a public signal.
+
+**Decision:** Show the total number of saves inside the heart button on every recipe card. Popular recipes shows the four most-saved recipes, filled with other recipes until four have saves. Only totals are public, and only for TheMealDB and published community recipes.
+
+**Alternatives considered:**
+
+- **Count in the details row under the title:** clearer in words, but that row gets crowded on narrow cards.
+- **Keep the sample recipes and add a count:** the count would not describe real recipes, and sample records are not allowed on production pages.
+
+**Consequences:**
+
+- Saves influence which recipes appear on Home. Chat results are still ranked by ingredients first (ADR 0005).
+- Counts are calculated from `saved_recipes` when requested, so no extra column has to be kept in step.
+- A recipe saved from both chat and Explore counts once per person.

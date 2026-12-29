@@ -1,15 +1,32 @@
-import type React from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { Card, Tag } from 'antd';
 import { ClockCircleOutlined, HeartOutlined, HeartFilled, FireOutlined } from '@ant-design/icons';
+import { formatSaveCount } from '../front-end-helpers/favorites.helpers';
 import { useFavorites } from '../hooks/useFavorites';
 import type { RecipeCardProps } from '../types/interfaces/RecipeCardProps';
+import { culinaryPalette } from '../theme/themeConfig';
 import './RecipeCard.css';
 
-export const RecipeCard = ({ recipe, onSelect }: RecipeCardProps) => {
-  const { isFavorite, toggleFavorite } = useFavorites();
-  const favorite = isFavorite(recipe.id);
+const saveCountButtonStyle: CSSProperties = {
+  width: 'auto',
+  padding: '0 12px 0 10px',
+  gap: 6,
+  borderRadius: 999
+};
 
-  const handleToggleFavorite = (event: React.MouseEvent) => {
+const saveCountStyle: CSSProperties = {
+  color: culinaryPalette.surface,
+  fontSize: 13,
+  fontWeight: 600
+};
+
+export const RecipeCard = ({ recipe, onSelect }: RecipeCardProps) => {
+  const { getSaveCount, isFavorite, toggleFavorite } = useFavorites();
+  const favorite = isFavorite(recipe.id);
+  const saveCount = getSaveCount(recipe.id);
+  const saveLabel = favorite ? 'Remove from saved recipes' : 'Save recipe';
+
+  const handleToggleFavorite = (event: MouseEvent) => {
     event.stopPropagation();
     void toggleFavorite(recipe);
   };
@@ -30,14 +47,16 @@ export const RecipeCard = ({ recipe, onSelect }: RecipeCardProps) => {
             type="button"
             className="favorite-button"
             onClick={handleToggleFavorite}
-            aria-label={favorite ? 'Remove from saved recipes' : 'Save to favorites'}
+            aria-label={saveCount > 0 ? `${saveLabel}, ${saveCount} ${saveCount === 1 ? 'save' : 'saves'}` : saveLabel}
             aria-pressed={favorite}
+            style={saveCount > 0 ? saveCountButtonStyle : undefined}
           >
             {favorite ? (
-              <HeartFilled style={{ color: '#EA580C' }} />
+              <HeartFilled style={{ color: culinaryPalette.accentOnPhoto }} />
             ) : (
-              <HeartOutlined style={{ color: '#FFFFFF' }} />
+              <HeartOutlined style={{ color: culinaryPalette.surface }} />
             )}
+            {saveCount > 0 && <span style={saveCountStyle}>{formatSaveCount(saveCount)}</span>}
           </button>
         </div>
       }

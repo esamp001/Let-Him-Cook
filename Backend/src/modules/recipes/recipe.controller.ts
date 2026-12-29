@@ -1,9 +1,13 @@
 import type { RequestHandler } from 'express';
 import { filterBrowseRecipes, toMealDbBrowseRecipe } from '../../back-end-helpers/recipe-browse.helpers.js';
+import { getPopularRecipes } from '../../back-end-helpers/recipe-popularity.helpers.js';
+import { listRecipeSaveCounts } from '../favorites/favorites.repository.js';
 import { listPublishedCommunityRecipes } from './recipe.repository.js';
 import { browseRecipeQuerySchema } from './recipe.schemas.js';
 import { listTheMealDbRecipes } from './themealdb.client.js';
 import type { BrowseRecipe } from './interfaces/BrowseRecipe.js';
+
+const popularRecipeLimit = 4;
 
 export const browseRecipes: RequestHandler = async (request, response, next) => {
   const parsedRequest = browseRecipeQuerySchema.safeParse(request.query);
@@ -59,6 +63,34 @@ export const browseRecipes: RequestHandler = async (request, response, next) => 
         total,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listPopularRecipes: RequestHandler = async (_request, response, next) => {
+  let popularRecipes: BrowseRecipe[] = [];
+
+  try {
+    const publishedRecipes = await listPublishedCommunityRecipes();
+    const externalRecipes = await listTheMealDbRecipes();
+    const saveCounts = await listRecipeSaveCounts();
+
+    popularRecipes = getPopularRecipes([...externalRecipes.map(toMealDbBrowseRecipe), ...publishedRecipes], saveCounts, popularRecipeLimit);
+
+    response.status(200).json({ data: { recipes: popularRecipes } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listSaveCounts: RequestHandler = async (_request, response, next) => {
+  let saveCounts: Record<string, number> = {};
+
+  try {
+    saveCounts = await listRecipeSaveCounts();
+
+    response.status(200).json({ data: { saveCounts } });
   } catch (error) {
     next(error);
   }

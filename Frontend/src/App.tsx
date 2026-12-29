@@ -311,7 +311,7 @@ function App() {
 
   const handleViewAllRecipes = () => {
     setSelectedRecipe(null);
-    navigate('/Recipes');
+    navigate('/Recipes?tab=explore');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

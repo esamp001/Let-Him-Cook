@@ -74,7 +74,7 @@ function App() {
   const { currentUser } = useCurrentUser();
   const userId = currentUser?.id;
   const { shoppingList, addShoppingItems, toggleShoppingItem, deleteShoppingItem, clearShoppingList } = useShoppingList();
-  const [searchQuery, setSearchQuery] = useState('chicken + potatoes');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [aiRecipes, setAiRecipes] = useState<Recipe[] | null>(null);
 

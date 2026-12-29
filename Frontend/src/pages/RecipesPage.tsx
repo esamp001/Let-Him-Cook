@@ -1,8 +1,12 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { CompassOutlined, HeartOutlined, PlusOutlined, StarOutlined } from '@ant-design/icons';
 import { Button, Input, Pagination, Select, Skeleton, Tabs } from 'antd';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CookingPotIllustration } from '../components/CookingPotIllustration';
+import { EmptyState } from '../components/EmptyState';
 import { RecipeCard } from '../components/RecipeCard';
+import { SavedRecipesIllustration } from '../components/SavedRecipesIllustration';
+import { SearchPlateIllustration } from '../components/SearchPlateIllustration';
 import { SignInPrompt } from '../components/SignInPrompt';
 import RecipeDetailPage from './RecipeDetailPage';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
@@ -60,12 +64,6 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 16,
     color: culinaryPalette.textSecondary,
     marginBottom: 16
-  },
-  communityHint: {
-    maxWidth: 540,
-    margin: '0 auto',
-    color: culinaryPalette.textSecondary,
-    lineHeight: 1.6
   },
   resultsGrid: {
     display: 'grid',
@@ -131,6 +129,7 @@ const RecipesPage = ({
 }: RecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
   const { favorites } = useFavorites();
+  const navigate = useNavigate();
   // The open tab lives in the URL so signing in from the Saved tab returns to it.
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
@@ -188,6 +187,16 @@ const RecipesPage = ({
     return () => abortController.abort();
   }, [activeTab, browsePage, browseSearch, browseIngredient, browseCuisine, browseSource, browseRetryKey]);
 
+  const handleClearFilters = () => {
+    setBrowsePage(1);
+    setBrowseSearchInput('');
+    setBrowseSearch('');
+    setIngredientInput('');
+    setBrowseIngredient('');
+    setBrowseCuisine('any');
+    setBrowseSource('all');
+  };
+
   // The API has already interpreted the complete natural-language request and selected these recipes.
   // Filtering by every word in the sentence here can hide valid suggestions (for example, Filipino recipe names).
   const displayedRecipes = recipes ?? [];
@@ -209,7 +218,7 @@ const RecipesPage = ({
     <>
       <div style={styles.resultsHeader}>
         <h1 style={styles.resultsTitle}>
-          Recipes for &ldquo;<span style={styles.highlightedQuery}>{searchQuery || 'all ingredients'}</span>&rdquo;
+          {searchQuery ? <>Recipes for &ldquo;<span style={styles.highlightedQuery}>{searchQuery}</span>&rdquo;</> : 'Recipes for you'}
         </h1>
         <span style={styles.resultsCount}>
           {isLoading ? 'Generating recipes...' : `${displayedRecipes.length} ${displayedRecipes.length === 1 ? 'result' : 'results'}`}
@@ -239,9 +248,18 @@ const RecipesPage = ({
           ))}
         </div>
       ) : (
-        <div style={styles.emptyState}>
-          <p style={styles.emptyText}>No AI recipe suggestions are available yet. Search from the dashboard to get started.</p>
-        </div>
+        <EmptyState
+          illustration={<CookingPotIllustration />}
+          title="Nothing cooking yet"
+          description="Tell us what ingredients you have, and your recipe matches will show up here."
+        >
+          <Button
+            type="primary"
+            onClick={() => navigate('/Home')}
+          >
+            Search ingredients
+          </Button>
+        </EmptyState>
       )}
     </>
   );
@@ -314,10 +332,18 @@ const RecipesPage = ({
           <Pagination current={browsePage} pageSize={browsePageSize} total={browseTotal} onChange={setBrowsePage} showSizeChanger={false} style={styles.browsePagination} />
         </>
       ) : (
-        <div style={styles.emptyState}>
-          <p style={styles.emptyText}>No recipes match these filters yet.</p>
-          <p style={styles.communityHint}>Try another cuisine or ingredient, or contribute a recipe.</p>
-        </div>
+        <EmptyState
+          illustration={<SearchPlateIllustration />}
+          title="No recipes match these filters"
+          description="Try another cuisine or ingredient, or clear the filters to see every recipe."
+        >
+          <Button
+            type="primary"
+            onClick={handleClearFilters}
+          >
+            Clear filters
+          </Button>
+        </EmptyState>
       )}
     </>
   );
@@ -326,6 +352,7 @@ const RecipesPage = ({
     <SignInPrompt
       title="Sign in to see your saved recipes"
       description="Tap the heart on any recipe to keep it in your account."
+      illustration={<SavedRecipesIllustration />}
     />
   ) : (
     <>
@@ -345,9 +372,18 @@ const RecipesPage = ({
           ))}
         </div>
       ) : (
-        <div style={styles.emptyState}>
-          <p style={styles.emptyText}>Tap the heart on any recipe to save it here.</p>
-        </div>
+        <EmptyState
+          illustration={<SavedRecipesIllustration />}
+          title="No saved recipes yet"
+          description="Tap the heart on any recipe to keep it here for later."
+        >
+          <Button
+            type="primary"
+            onClick={() => setSearchParams({ tab: 'explore' }, { replace: true })}
+          >
+            Explore recipes
+          </Button>
+        </EmptyState>
       )}
     </>
   );

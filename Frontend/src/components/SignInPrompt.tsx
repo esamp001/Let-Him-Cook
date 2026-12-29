@@ -30,13 +30,17 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const SignInPrompt = ({ title, description }: SignInPromptProps) => {
+export const SignInPrompt = ({
+  title,
+  description,
+  illustration,
+}: SignInPromptProps) => {
   const navigate = useNavigate();
   const location = useLocation();
 
   return (
     <Card style={styles.card}>
-      <LockOutlined style={styles.icon} />
+      {illustration ?? <LockOutlined style={styles.icon} />}
       <h2 style={styles.title}>{title}</h2>
       <p style={styles.description}>{description}</p>
       <Button

@@ -96,9 +96,11 @@ Page titles are not consistent yet; see section 8.
 Every list handles all four:
 
 - **Loading:** `Skeleton` shapes that match the final layout.
-- **Empty:** a white 16px-radius panel with one sentence that says what to do next.
+- **Empty:** `EmptyState`: a white 16px-radius panel with an illustration, a short title, one sentence that says what to do next, and one button that does it. For you shows a cooking pot, Explore recipes a plate and magnifier, and Saved a recipe card with a heart.
 - **Error:** the same panel with the message and a "Try again" button.
-- **Signed out:** `SignInPrompt`, when the content belongs to an account.
+- **Signed out:** `SignInPrompt`, when the content belongs to an account. It shows a lock unless the page passes its own illustration, as Saved does.
+
+Illustrations are SVG components on a pale green circle, in the greens, orange, and food colors of `FridgeIllustration`. Hide decorative ones from screen readers with `aria-hidden`.
 
 ## 6. Features
 
@@ -107,7 +109,7 @@ Every list handles all four:
 | Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
 | Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
 | Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
-| For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. |
+| For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. Before any search, the title is "Recipes for you" and the empty state links to Home. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
 | Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. The button to add ingredients to the shopping list stays at the bottom. |
@@ -132,5 +134,6 @@ These exist today. Do not copy them. Remove a line when it is fixed.
 - Moderation shows a spinner while loading instead of `Skeleton` shapes.
 - Recipe loading cards use an 8px radius; real cards use 16px.
 - Some files use hex colors that are not in `culinaryPalette`.
+- Empty states outside Recipes use plain text or Ant Design `Empty` instead of `EmptyState`.
 - Several components still use `.css` files, against the Frontend Styling Standard.
 - Several buttons are in title case, such as "Add Recipe", "Add Item", "Clear All", and "Add to Shopping List".

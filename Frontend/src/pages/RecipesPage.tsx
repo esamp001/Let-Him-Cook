@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { HeartOutlined, PlusOutlined } from '@ant-design/icons';
+import { CompassOutlined, HeartOutlined, PlusOutlined, StarOutlined } from '@ant-design/icons';
 import { Button, Input, Pagination, Select, Skeleton, Tabs } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/RecipeCard';
@@ -359,15 +359,21 @@ const RecipesPage = ({
           activeKey={activeTab}
           onChange={(tab) => setSearchParams(tab === 'for-you' ? {} : { tab }, { replace: true })}
           items={[
-            { key: 'for-you', label: 'For you', children: forYouContent },
+            {
+              key: 'for-you',
+              label: 'For you',
+              icon: <StarOutlined />,
+              children: forYouContent,
+            },
             {
               key: 'explore',
               label: 'Explore recipes',
+              icon: <CompassOutlined />,
               children: exploreContent,
             },
             {
               key: 'saved',
-              label: favorites.length > 0 ? `Saved (${favorites.length})` : 'Saved',
+              label: 'Saved',
               icon: <HeartOutlined />,
               children: savedContent,
             },

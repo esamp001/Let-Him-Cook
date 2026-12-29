@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowLeftOutlined, ArrowRightOutlined, GoogleOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, GoogleOutlined, LoginOutlined, UserAddOutlined } from '@ant-design/icons';
 import { Button, Checkbox, ConfigProvider, Divider, Form, Grid, Input, Modal, Tabs, message, type ThemeConfig } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChefHatIcon } from '../components/ChefHatIcon';
@@ -14,8 +14,8 @@ import { getSafeRedirectPath } from '../front-end-helpers/auth-redirect.helpers'
 type AuthMode = 'sign_in' | 'create_account';
 
 const authModeTabs = [
-  { key: 'sign_in', label: 'Sign in' },
-  { key: 'create_account', label: 'Create account' },
+  { key: 'sign_in', label: 'Sign in', icon: <LoginOutlined /> },
+  { key: 'create_account', label: 'Create account', icon: <UserAddOutlined /> },
 ] as const;
 
 const authErrorMessages: Record<string, string> = {

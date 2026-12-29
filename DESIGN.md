@@ -1,0 +1,129 @@
+# Design — Let Him Cook
+
+Read this before changing anything the user sees. It records how the app looks today so new work matches it.
+
+- Colors and component defaults live in `Frontend/src/theme/themeConfig.ts` (`culinaryPalette`, `culinaryTheme`). If this file and the theme disagree, fix one of them in the same change.
+- How to write styles in code is covered by the Frontend Styling Standard in `AGENTS.md`.
+- Why a design rule exists is recorded in `ADR.md`.
+- Every feature is listed in section 6. Add a row there when a feature is added, and update it when one changes.
+
+## 1. Principles
+
+- **Same thing, same look.** Items in one group (tabs, menu entries, cards) share one treatment. If one item gets an icon, all of them do.
+- **Food first.** Photos and warm neutrals carry the page. Green is for actions and the current location; orange is a small accent.
+- **Reuse before inventing.** Use the existing component, then an Ant Design component, and only then something new.
+
+## 2. Color
+
+Use `culinaryPalette` names, never new hex values.
+
+| Token | Value | Use for |
+|---|---|---|
+| `primary` | `#0D3B2E` | Primary buttons, active tab and nav item, links |
+| `primaryHover` | `#134E4A` | Hover state of primary items |
+| `accent` | `#EA580C` | Saved heart, logo accent. Icons and large text only |
+| `pageBackground` | `#FAF9F6` | Page background |
+| `surface` | `#FFFFFF` | Cards, inputs, navigation |
+| `surfaceMuted`, `warmSurface` | `#EFECE6`, `#F4EFE6` | Quiet panels |
+| `text` | `#111827` | Headings and main text |
+| `textSecondary` | `#4B5563` | Intro and supporting text |
+| `textMuted` | `#6B7280` | Counts, metadata, hints |
+| `textSubtle` | `#9CA3AF` | Decorative icons only, never text |
+| `border`, `borderSubtle`, `warmBorder` | `#E5E7EB`, `#F3F4F6`, `#EAE3D5` | Borders and dividers |
+| `success` | `#15803D` | Success text |
+| `successBackground`, `successSurface` | `#DCFCE7`, `#F0FDF4` | Success backgrounds |
+
+Normal text needs a contrast of at least 4.5:1. On white, `accent` is 3.6:1 and `textSubtle` is 2.5:1, so neither may be used for small text.
+
+## 3. Typography
+
+Inter is the app font. Bricolage Grotesque is used only on the login page, and Caveat only for the handwritten note on the Home page.
+
+| Role | Size and weight |
+|---|---|
+| Section title | 22px, 700 |
+| Card title | 15px, 700, one line with an ellipsis |
+| Intro text | 16px |
+| Body, counts | 14px |
+| Metadata | 13px |
+
+Page titles are not consistent yet; see section 8.
+
+## 4. Layout and shape
+
+- Page width: 1200px for browsing pages, about 900px for reading and forms, 720px for the shopping list.
+- Page padding: 32px on top and 24px at the sides.
+- Recipe grid: `repeat(auto-fill, minmax(250px, 1fr))` with a 24px gap.
+- Radius: 16px for cards and empty states, fully rounded for buttons, inputs, and tags.
+- Card shadow: `0 4px 14px rgba(0, 0, 0, 0.03)`.
+- At 640px and below, the bottom navigation replaces the top links.
+
+## 5. Components
+
+### Tabs
+
+- Use Ant Design `Tabs`. **Every tab has an outlined icon and a short label** in sentence case. Pass the icon through the `icon` property.
+- Tabs are 20px apart, set in the theme, so three tabs with icons fit on a phone.
+- No counts in tab labels. Show the count beside the title inside the tab.
+- Icons in use: star for For you, compass for Explore recipes, heart for Saved, door for Sign in, add-person for Create account, book for Recipes, flag for Reports.
+- The reason is recorded in `ADR.md`, ADR 0014.
+
+### Icons
+
+- Use `@ant-design/icons`, outlined by default. A filled icon means "on", such as a saved heart or a chosen reaction.
+- The heart means "save this recipe". Use it only on save buttons and the Saved tab.
+- An icon-only button needs an `aria-label`.
+
+### Buttons
+
+- One `primary` button for the main action in an area. Use `danger` for destructive actions and confirm before deleting.
+- Labels are verbs in sentence case, such as "Find recipes".
+
+### Recipe cards
+
+- Always use `RecipeCard`, so photo, heart, source tag, title, time, and difficulty match everywhere.
+- Say so when a value is missing ("Time not listed"). Never invent one.
+
+### States
+
+Every list handles all four:
+
+- **Loading:** `Skeleton` shapes that match the final layout.
+- **Empty:** a white 16px-radius panel with one sentence that says what to do next.
+- **Error:** the same panel with the message and a "Try again" button.
+- **Signed out:** `SignInPrompt`, when the content belongs to an account.
+
+## 6. Features
+
+| Feature | Where | How it looks and behaves |
+|---|---|---|
+| Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
+| Cooking chat | Chat | Past chats beside the conversation. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
+| For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. |
+| Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
+| Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
+| Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. The button to add ingredients to the shopping list stays at the bottom. |
+| Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
+| My recipes | Account menu | Paste text, review the editable draft, then save privately. A colored tag shows each recipe's review status. |
+| Shopping list | Shopping List | One card of checkable items. Checked items are crossed out. Clearing the list asks for confirmation. |
+| Sign in and accounts | Login, Verify Email, Reset Password | Fridge illustration beside a form with two tabs, plus Google sign-in. |
+| Moderation | Account menu, admins only | Recipes and Reports tabs, each with a status filter. Reject and unpublish are red. |
+
+## 7. Wording
+
+- Sentence case for titles, tabs, and buttons.
+- Say "save" and "saved recipes" in the interface, not "favorite".
+- Short, plain sentences that say what happened and what to do next.
+
+## 8. Known inconsistencies
+
+These exist today. Do not copy them. Remove a line when it is fixed.
+
+- Page titles vary: 22px on Recipes, 26px on Shopping List, 30px on Moderation, 32px on recipe details, and Ant Design's default on My recipes. One size still has to be chosen.
+- The heart button on recipe cards and recipe details is labeled "Save to favorites" but "Remove from saved recipes" once saved.
+- Notifications use two systems: Ant Design `message` in most places, and the custom `toast` on My recipes, the shopping list, and recipe details.
+- Moderation shows a spinner while loading instead of `Skeleton` shapes.
+- Recipe loading cards use an 8px radius; real cards use 16px.
+- Some files use hex colors that are not in `culinaryPalette`.
+- Several components still use `.css` files, against the Frontend Styling Standard.
+- Several buttons are in title case, such as "Add Recipe", "Add Item", "Clear All", and "Add to Shopping List".

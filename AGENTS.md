@@ -646,4 +646,20 @@ fix(frontend): show latest chat recipes in the For you tab
 
 - Keep each bullet to one change. Do not push a branch to `origin` until asked.
 
+### Feature Documentation Standard
 
+- Record every feature in both `ADR.md` and `DESIGN.md`, in the same change that adds or alters it. `ADR.md` says why it exists; `DESIGN.md` says how it looks and behaves.
+- Keep each of them as one file at the repository root. Never create a separate `.md` file per feature or decision; add to the existing file.
+
+### Decision Record Standard
+
+- Add new records at the end of `ADR.md` with the next number, using the template at the top of that file. This covers features, architecture, data, AI behavior, dependencies, and design rules.
+- Skip bug fixes, refactors, and wording changes that involve no choice between real alternatives.
+- State why the option was chosen and what was rejected. Use only reasons that were actually given; write "Not recorded" instead of inventing one.
+- Use `Proposed` until the decision is approved, then `Accepted`. Do not rewrite an accepted decision; add a new record and mark the old one `Superseded by ADR NNNN`.
+
+### Design Consistency Standard
+
+- Read `DESIGN.md` before changing anything the user sees, and follow its colors, type, layout, component, and wording rules.
+- Add or update the feature's row in its Features section, and update any design rule the change affects.
+- Do not copy anything listed under its known inconsistencies. Remove an entry when it is fixed.

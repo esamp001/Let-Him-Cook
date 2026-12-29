@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { BookOutlined, FlagOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Empty, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { SignInPrompt } from '../components/SignInPrompt';
@@ -392,8 +393,8 @@ const ModerationPage = () => {
       <p style={styles.intro}>Review submitted recipes and community reports. Flagged recipes stay hidden until you decide; nothing is deleted automatically.</p>
       <Tabs
         items={[
-          { key: 'recipes', label: 'Recipes', children: recipesTab },
-          { key: 'reports', label: 'Reports', children: reportsTab },
+          { key: 'recipes', label: 'Recipes', icon: <BookOutlined />, children: recipesTab },
+          { key: 'reports', label: 'Reports', icon: <FlagOutlined />, children: reportsTab },
         ]}
       />
     </section>

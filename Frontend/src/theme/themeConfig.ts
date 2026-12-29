@@ -57,6 +57,9 @@ export const culinaryTheme: ThemeConfig = {
     Tag: {
       borderRadiusSM: 9999,
     },
+    Tabs: {
+      horizontalItemGutter: 20, // Keeps three tabs with icons visible on a phone
+    },
   },
 };
 

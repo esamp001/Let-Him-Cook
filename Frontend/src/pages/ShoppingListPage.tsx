@@ -12,7 +12,7 @@ const styles: Record<string, CSSProperties> = {
     padding: '32px 0 64px'
   },
   container: {
-    maxWidth: 720,
+    maxWidth: 920,
     margin: '0 auto',
     padding: '0 24px'
   },
@@ -20,6 +20,9 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // On a phone, the buttons move below the title.
+    flexWrap: 'wrap',
+    gap: 12,
     marginBottom: 24
   },
   title: {
@@ -49,6 +52,7 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 16,
     padding: '16px 20px',
     borderBottom: `1px solid ${culinaryPalette.borderSubtle}`
   },
@@ -71,7 +75,10 @@ const styles: Record<string, CSSProperties> = {
   itemRight: {
     display: 'flex',
     alignItems: 'center',
-    gap: 16
+    justifyContent: 'flex-end',
+    gap: 16,
+    maxWidth: '50%',
+    textAlign: 'right'
   },
   itemQuantity: {
     fontSize: 14,

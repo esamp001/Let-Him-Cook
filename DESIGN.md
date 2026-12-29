@@ -53,7 +53,7 @@ Page titles are not consistent yet; see section 8.
 
 ## 4. Layout and shape
 
-- Page width: 1200px for browsing pages, about 900px for reading and forms, 720px for the shopping list.
+- Page width: 1200px for browsing pages, about 900px for reading, forms, and the shopping list.
 - Page padding: 32px on top and 24px at the sides.
 - Recipe grid: `repeat(auto-fill, minmax(250px, 1fr))` with a 24px gap.
 - Radius: 16px for cards and empty states, fully rounded for buttons, inputs, and tags.

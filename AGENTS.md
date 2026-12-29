@@ -645,6 +645,7 @@ fix(frontend): show latest chat recipes in the For you tab
 ```
 
 - Keep each bullet to one change. Do not push a branch to `origin` until asked.
+- Do not add a `Co-Authored-By` line for Claude or any other AI tool to commit messages.
 
 ### Feature Documentation Standard
 

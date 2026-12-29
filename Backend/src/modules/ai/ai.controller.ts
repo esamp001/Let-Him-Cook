@@ -5,7 +5,7 @@ import { getTheMealDbRecipeById, searchTheMealDbRecipes, searchTheMealDbRecipesB
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
-import { keepStatedIngredientDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
+import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
 import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
 
 // File Helpers
@@ -125,7 +125,7 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     return;
   }
 
-  const { rawText, videoUrl } = parsedRequest.data;
+  const { rawText, videoUrl, isSpokenText } = parsedRequest.data;
 
   let sourceUrl: string | null = null;
 
@@ -133,8 +133,8 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     if (videoUrl) sourceUrl = await resolveTikTokUrl(videoUrl);
 
     const locallyParsedDraft = parseStructuredRecipeDraft(rawText);
-    const importedDraft = locallyParsedDraft ? null : await extractRecipeDraft(rawText);
-    const draft = locallyParsedDraft ?? keepStatedIngredientDetails(importedDraft!.draft, rawText);
+    const importedDraft = locallyParsedDraft ? null : await extractRecipeDraft(rawText, isSpokenText);
+    const draft = locallyParsedDraft ?? keepStatedDetails(importedDraft!.draft, rawText);
 
     response.status(200).json({
       data: {

@@ -119,7 +119,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
 | Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. The button to add ingredients to the shopping list stays at the bottom. |
 | Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
-| My recipes | Account menu | Paste text, with an optional TikTok link, review the editable draft beside the video, then save privately. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
+| My recipes | Account menu | Paste text or a TikTok link, or both. With only a link, the recipe text is filled in from the video, and the page shows how many free link imports are left. Then review the editable draft beside the video and save privately. Steps stay empty when the text has none. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
 | Shopping list | Shopping List | One card of checkable items. Checked items are crossed out. Clearing the list asks for confirmation. |
 | Sign in and accounts | Login, Verify Email, Reset Password | Fridge illustration beside a form with two tabs, plus Google sign-in. |
 | Moderation | Account menu, admins only | Recipes and Reports tabs, each with a status filter. TikTok recipes show a link to the source. Reject and unpublish are red. |

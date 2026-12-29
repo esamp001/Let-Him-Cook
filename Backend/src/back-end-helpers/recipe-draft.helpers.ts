@@ -1,3 +1,4 @@
+import { countCookingVerbs } from './recipe-import.helpers.js';
 import type { RecipeDraft } from '../modules/ai/ai.types.js';
 
 const missingQuantity = 'Not specified';
@@ -21,17 +22,19 @@ export const getStatedNumbers = (text: string): string[] => text
   .match(/\d+(?:[./]\d+)?/g) ?? [];
 
 /**
- * Name: keepStatedIngredientDetails.
- * Returns: The draft with invented quantities replaced by "Not specified" and unsupported optional marks removed.
+ * Name: keepStatedDetails.
+ * Returns: The draft with invented quantities replaced by "Not specified" and unsupported optional marks and steps removed.
  * Parameters: draft, the AI recipe draft; rawText, the text it was made from.
- * Description: Checks the AI's ingredient details against the user's text, because the model does not always follow the prompt.
+ * Description: Checks the AI's ingredients and steps against the user's text, because the model does not always follow the prompt.
  */
-export const keepStatedIngredientDetails = (draft: RecipeDraft, rawText: string): RecipeDraft => {
+export const keepStatedDetails = (draft: RecipeDraft, rawText: string): RecipeDraft => {
   const statedNumbers = new Set(getStatedNumbers(rawText));
   const mentionsOptional = /\b(?:optional|opsyonal|if you (?:like|want|have))\b/i.test(rawText);
 
   return {
     ...draft,
+    // A text without cooking verbs describes no steps, so the user fills them in.
+    steps: countCookingVerbs(rawText) > 0 ? draft.steps : [],
     ingredients: draft.ingredients.map((ingredient) => ({
       ...ingredient,
       quantity: getStatedNumbers(ingredient.quantity).every((number) => statedNumbers.has(number)) ? ingredient.quantity : missingQuantity,

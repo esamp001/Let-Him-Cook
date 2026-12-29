@@ -65,7 +65,7 @@ Turn the user's supplied recipe text into a structured recipe draft. Return only
 
 Use only facts found in the supplied text. Do not invent ingredients, quantities, times, temperatures, or cooking steps. Use "Not specified" for a missing ingredient quantity, null for unavailable cookingTimeMinutes or difficulty, and mark an ingredient optional only when the text says it is optional. Classify cuisine only when the recipe name or text makes it clear; otherwise use "other".
 
-The text may be a social media caption. Ignore hashtags, usernames, and requests to like, follow, or comment.
+The text may be a social media caption. Ignore hashtags, usernames, and requests to like, follow, or comment. It may also be automatic speech-to-text in Tagalog, English, or both, with misheard words. Leave out anything unclear, and never add guesses, comments, or notes in parentheses.
 
 The user will review and edit this draft before saving it. Keep the description to one short sentence.
 

@@ -88,6 +88,7 @@ const externalRecipeHighlightsResponseSchema = {
 const recipeCache = new Map<string, { expiresAt: number; result: AiRecipeResponse }>();
 const cacheTtlMs = 5 * 60 * 1_000;
 const ollamaRequestTimeoutMs = 90_000;
+const speechImportTimeoutMs = 170_000;
 const ollamaKeepAlive = '30m';
 
 // Chat prompts include recent messages and shown recipes, so they need more context than a single request.
@@ -101,6 +102,10 @@ const recipeImportGenerationOptions: OllamaGenerationOptions = {
   temperature: 0,
   num_ctx: 2048,
   num_predict: 768,
+};
+const speechImportGenerationOptions: OllamaGenerationOptions = {
+  ...recipeImportGenerationOptions,
+  num_ctx: 4096,
 };
 
 export const generateRecipeSuggestions = async (message: string, cuisinePreference: CuisinePreference): Promise<AiRecipeResponse> => {
@@ -157,6 +162,7 @@ const generateStructuredResponse = async (
   operation: string,
   model = env.ollamaModel,
   options = defaultGenerationOptions,
+  timeoutMs = ollamaRequestTimeoutMs,
 ) => {
   let apiResponse: Response;
 
@@ -164,7 +170,7 @@ const generateStructuredResponse = async (
     apiResponse = await fetch(new URL('/api/generate', env.ollamaBaseUrl), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(ollamaRequestTimeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         model,
         prompt,
@@ -214,23 +220,26 @@ export const resolveIngredientsToEnglish = async (ingredients: string[]): Promis
   return resolvedIngredients;
 };
 
-export const extractRecipeDraft = async (rawText: string): Promise<RecipeDraftImportResult> => {
+// Speech is harder to follow than a written recipe, so it uses the primary model and gets more time.
+export const extractRecipeDraft = async (rawText: string, isSpokenText = false): Promise<RecipeDraftImportResult> => {
   const prompt = buildRecipeDraftPrompt(rawText);
+  const model = isSpokenText ? env.ollamaModel : env.ollamaImportModel;
 
   try {
     const generated = await generateStructuredResponse(
       prompt,
       recipeDraftResponseSchema,
       'recipe draft import',
-      env.ollamaImportModel,
-      recipeImportGenerationOptions,
+      model,
+      isSpokenText ? speechImportGenerationOptions : recipeImportGenerationOptions,
+      isSpokenText ? speechImportTimeoutMs : ollamaRequestTimeoutMs,
     );
     return {
       draft: recipeDraftSchema.parse(generated.result),
       mayBeIncomplete: generated.outputLimitReached,
     };
   } catch (error) {
-    if (isOllamaError(error, 'OLLAMA_UNAVAILABLE') || env.ollamaImportModel === env.ollamaModel) {
+    if (isOllamaError(error, 'OLLAMA_UNAVAILABLE') || model === env.ollamaModel) {
       throw error;
     }
 

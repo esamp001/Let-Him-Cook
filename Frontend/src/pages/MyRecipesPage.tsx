@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Divider, Input, List, Popconfirm, Select, Space, Tag, Tooltip, Typography } from 'antd';
 import { SignInPrompt } from '../components/SignInPrompt';
@@ -11,6 +11,8 @@ import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeCuisine } from '../types/recipe';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { CommunityRecipe } from '../types/interfaces/CommunityRecipe';
+import type { LinkImportResult } from '../types/interfaces/LinkImportResult';
+import type { LinkImportUsage } from '../types/interfaces/LinkImportUsage';
 import type { Recipe } from '../types/interfaces/Recipe';
 import type { RecipeDraft } from '../types/interfaces/RecipeDraft';
 import type { RecipeDraftApiResponse } from '../types/interfaces/RecipeDraftApiResponse';
@@ -147,11 +149,15 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const [videoUrl, setVideoUrl] = useState('');
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
+  const [isSpokenText, setIsSpokenText] = useState(false);
+  const [linkImportUsage, setLinkImportUsage] = useState<LinkImportUsage | null>(null);
+  const [isReadingLink, setIsReadingLink] = useState(false);
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
   const [myRecipes, setMyRecipes] = useState<CommunityRecipe[]>([]);
   const [isSavingRecipe, setIsSavingRecipe] = useState(false);
   const [busyRecipeId, setBusyRecipeId] = useState<string | null>(null);
   const userId = currentUser?.id;
+  const canImportFromLink = Boolean(linkImportUsage?.enabled && linkImportUsage.remaining > 0 && currentUser?.emailVerified);
   const myUiRecipes: Recipe[] = myRecipes.map((recipe) => ({ ...toBrowseUiRecipe(recipe), imageUrl: recipe.imageUrl ?? generatedRecipeImage }));
 
   useEffect(() => {
@@ -178,12 +184,55 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     void loadMyRecipes();
   }, [userId]);
 
-  const createDraft = async () => {
-    if (rawText.trim().length < 20) {
-      toast.warning('Paste at least a short recipe description, ingredients, or cooking notes first.');
-      return;
-    }
+  const refreshLinkImportUsage = useCallback(async () => {
+    try {
+      const apiResponse = await fetch('/api/v1/recipe-imports/usage');
+      const response = await apiResponse.json() as ApiResponse<LinkImportUsage>;
 
+      if (!apiResponse.ok || !response.data) {
+        throw new Error(response.error?.message ?? 'Unable to load your link imports.');
+      }
+
+      setLinkImportUsage(response.data);
+    } catch {
+      // Pasting recipe text still works, so the page only hides link imports.
+      setLinkImportUsage(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    setLinkImportUsage(null);
+    if (userId) void refreshLinkImportUsage();
+  }, [userId, refreshLinkImportUsage]);
+
+  const readRecipeFromLink = async (): Promise<LinkImportResult | null> => {
+    setIsReadingLink(true);
+
+    try {
+      const apiResponse = await fetch('/api/v1/recipe-imports/tiktok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoUrl: videoUrl.trim() }),
+      });
+      const response = await apiResponse.json() as ApiResponse<LinkImportResult>;
+
+      if (!apiResponse.ok || !response.data) {
+        throw new Error(response.error?.message ?? 'Unable to read the recipe from this link.');
+      }
+
+      setRawText(response.data.rawText);
+      setIsSpokenText(response.data.isSpokenText);
+      return response.data;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to read the recipe from this link.', { duration: 8000 });
+      return null;
+    } finally {
+      setIsReadingLink(false);
+      void refreshLinkImportUsage();
+    }
+  };
+
+  const createDraft = async () => {
     if (rawText.length > maxRecipeTextLength) {
       toast.warning(`Recipe text is too long. Keep it to ${maxRecipeTextLength.toLocaleString()} characters or fewer, using only the title, ingredients, and steps.`);
       return;
@@ -191,6 +240,22 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
     if (videoUrl.trim() && !isTikTokUrl(videoUrl.trim())) {
       toast.warning('Paste a TikTok link that starts with https://, or leave it empty.');
+      return;
+    }
+
+    let recipeText = rawText;
+    let isSpokenRecipe = isSpokenText;
+
+    if (!recipeText.trim() && videoUrl.trim() && canImportFromLink) {
+      const importedRecipe = await readRecipeFromLink();
+      if (!importedRecipe) return;
+
+      recipeText = importedRecipe.rawText;
+      isSpokenRecipe = importedRecipe.isSpokenText;
+    }
+
+    if (recipeText.trim().length < 20) {
+      toast.warning('Paste at least a short recipe description, ingredients, or cooking notes first.');
       return;
     }
 
@@ -202,7 +267,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       const apiResponse = await fetch('/api/v1/ai/recipe-drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rawText, videoUrl: videoUrl.trim() || undefined }),
+        body: JSON.stringify({ rawText: recipeText, isSpokenText: isSpokenRecipe, videoUrl: videoUrl.trim() || undefined }),
         signal: abortController.signal,
       });
       const response = await apiResponse.json() as RecipeDraftApiResponse;
@@ -213,6 +278,9 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
       setDraft(response.data.draft);
       setSourceUrl(response.data.sourceUrl);
+      if (response.data.draft.steps.length === 0) {
+        toast.warning('No cooking steps were found. Watch the video or check your text, then add them below.', { duration: 8000 });
+      }
       if (response.data.importWarning) {
         toast.warning(response.data.importWarning, { duration: 6000 });
       }
@@ -242,6 +310,14 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       const steps = previous.steps.map((step, stepIndex) => stepIndex === index ? value : step);
       return { ...previous, steps };
     });
+  };
+
+  const addIngredient = () => {
+    setDraft((previous) => previous && { ...previous, ingredients: [...previous.ingredients, { name: '', quantity: '', optional: false }] });
+  };
+
+  const addStep = () => {
+    setDraft((previous) => previous && { ...previous, steps: [...previous.steps, ''] });
   };
 
   const saveRecipe = async () => {
@@ -287,6 +363,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       toast.success(`${recipe.title} was saved privately to My recipes.`);
       setDraft(null);
       setRawText('');
+      setIsSpokenText(false);
       setVideoUrl('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to save this recipe.');
@@ -367,7 +444,18 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
             placeholder="https://www.tiktok.com/@creator/video/..."
             allowClear
           />
-          <p style={styles.importHint}>The link adds the video to your recipe. TikTok does not share the caption, so paste it below, or type what the creator says.</p>
+          <p style={styles.importHint}>
+            {linkImportUsage?.enabled
+              ? 'Leave the recipe text empty to get it from the video. This works best when the creator writes or says the recipe, in videos up to 3 minutes.'
+              : 'The link adds the video to your recipe. Paste the caption below, or type what the creator says.'}
+          </p>
+          {linkImportUsage?.enabled && (
+            <p style={styles.importHint}>
+              {currentUser?.emailVerified
+                ? `${linkImportUsage.remaining} of ${linkImportUsage.limit} free link imports left this month. Pasting text is always free.`
+                : 'Confirm your email to import from a link. You can still paste the recipe text.'}
+            </p>
+          )}
 
           <div style={styles.recipeText}>
             <label htmlFor="recipe-text" style={styles.fieldLabel}>Recipe text</label>
@@ -375,7 +463,10 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
           <Input.TextArea
             id="recipe-text"
             value={rawText}
-            onChange={(event) => setRawText(event.target.value)}
+            onChange={(event) => {
+              setRawText(event.target.value);
+              if (!event.target.value.trim()) setIsSpokenText(false);
+            }}
             placeholder={'Example: Chicken adobo — 1 kg chicken, soy sauce, vinegar, garlic, and bay leaves. Marinate the chicken, then simmer with the sauce for 30 minutes.'}
             style={styles.rawText}
           />
@@ -384,10 +475,21 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
           </span>
           <p style={styles.importHint}>For best results, paste only the recipe title, ingredients, and cooking steps. Long articles or stories should be shortened first.</p>
           <div style={styles.actions}>
-            <Button type="primary" icon={<PlusOutlined />} loading={isCreatingDraft} onClick={createDraft}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              loading={isReadingLink || isCreatingDraft}
+              onClick={createDraft}
+            >
               Create recipe draft
             </Button>
           </div>
+          <p
+            role="status"
+            style={styles.importHint}
+          >
+            {isReadingLink ? 'Getting the recipe from TikTok. This can take a minute.' : isCreatingDraft ? 'Creating your draft. This can take a minute or two.' : ''}
+          </p>
         </Card>
 
         {draft && (
@@ -432,11 +534,17 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                 <Divider />
                 <Typography.Title level={4}>Ingredients</Typography.Title>
                 {draft.ingredients.map((ingredient, index) => (
-                  <div key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
+                  <div key={index} style={styles.ingredientRow}>
                     <Input aria-label={`Quantity for ingredient ${index + 1}`} value={ingredient.quantity} onChange={(event) => updateIngredient(index, 'quantity', event.target.value)} />
                     <Input aria-label={`Ingredient ${index + 1}`} value={ingredient.name} onChange={(event) => updateIngredient(index, 'name', event.target.value)} />
                   </div>
                 ))}
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={addIngredient}
+                >
+                  Add ingredient
+                </Button>
 
                 <Divider />
                 <Typography.Title level={4}>Steps</Typography.Title>
@@ -446,6 +554,12 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                     <Input.TextArea aria-label={`Step ${index + 1}`} value={step} autoSize={{ minRows: 1, maxRows: 4 }} onChange={(event) => updateStep(index, event.target.value)} />
                   </div>
                 ))}
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={addStep}
+                >
+                  Add step
+                </Button>
               </div>
             </div>
 

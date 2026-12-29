@@ -24,6 +24,8 @@ export const env = {
   // Leaving this unset keeps the existing model and behaviour unchanged.
   ollamaImportModel: process.env.OLLAMA_IMPORT_MODEL ?? process.env.OLLAMA_MODEL ?? 'qwen3:4b',
   theMealDbBaseUrl: process.env.THEMEALDB_BASE_URL ?? 'https://www.themealdb.com/api/json/v1/1',
+  // Reads recipe text from TikTok links. Leaving this empty turns link imports off.
+  supadataApiKey: process.env.SUPADATA_API_KEY?.trim() ?? '',
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Points at the frontend dev server so the Vite proxy forwards the callback and the

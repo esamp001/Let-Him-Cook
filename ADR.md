@@ -333,3 +333,41 @@ This file records every feature and significant decision: what we chose, why, an
 - Recipes that are only spoken or shown on screen must be typed by the user.
 - The video disappears from the recipe if the creator deletes it; the ingredients and steps stay.
 - Not included: other video sites, automatic captions, and TikTok search.
+
+## ADR 0017: Get TikTok recipe text from a link through Supadata
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Users who watch cooking videos on TikTok do not have time to copy or type the recipe, which ADR 0016 requires. TikTok's official embed service returns no caption or speech. The import must be free, with no chance of being billed.
+
+A test with four public videos used 22 credits. Captions came through. Spoken Taglish was readable only with AI speech-to-text set to Filipino (`mode=generate`, `lang=fil`); the default returned garbled English. Two videos had no usable speech. From the spoken text, `qwen3:4b` wrote steps that matched it, while `qwen3:1.7b` did not. Both invented steps when the text had none.
+
+**Decision:** Extend ADR 0016 so a TikTok link alone can fill in the recipe text, using Supadata's free plan.
+
+- **Flow:** the user pastes a link and leaves the recipe text empty. The app gets the text, shows it in the Recipe text box, and creates the draft. If the draft fails, the text stays, so no credits are spent again.
+- **Cheapest source first:** get the caption (1 credit). If it describes cooking steps, use it. Otherwise, for videos up to 3 minutes, add the speech (2 credits per minute).
+- **No invented steps:** code checks whether the text describes cooking. If it does not, the steps are left empty for the user. The draft gets **Add ingredient** and **Add step** buttons.
+- **Model:** spoken text uses `OLLAMA_MODEL`. Captions and pasted text use the faster `OLLAMA_IMPORT_MODEL`, because `qwen3:4b` took over 90 seconds on a long written caption.
+- **Limits:** a signed-in user with a verified email gets 5 link imports per calendar month. Every import that uses credits counts. The page shows how many are left. Supadata's free plan blocks requests at 100 credits for the whole app, so nothing can be billed.
+- **When it cannot work:** for a long video, no usable speech, or used-up credits, the page says why and asks the user to paste the text. Pasted text stays unlimited.
+- **Off switch:** the feature is on only when `SUPADATA_API_KEY` is set. Without it, the page works as in ADR 0016.
+- **Data:** a new `recipe_link_imports` table stores the user, the link, the credits used, and the date. It does not store the caption or speech. Only the link is sent to Supadata, never user details.
+- **Community rules:** the private start and the permission check from ADR 0016 do not change.
+
+**Accepted risk:** TikTok's terms ban scraping without written approval, and Supadata's terms make the customer responsible for following them. This is meant for a portfolio or a small group. Review it before any public launch.
+
+**Alternatives considered:**
+
+- **Screenshots of the caption:** keeps the creator's recipe without a scraping service, but the user found it was not easy enough.
+- **Listening while the video plays:** no download, but needs the microphone and sound, and was not tested.
+- **ScrapeCreators or Apify:** ScrapeCreators' handling of videos without subtitles could not be confirmed, and Apify charges extra for speech-to-text.
+- **Whisper on our own server:** needs the video file, which a link does not provide.
+
+**Consequences:**
+
+- Pasting a link is enough for many videos, but a spoken recipe can take about two minutes.
+- 100 credits cover about 33 one-minute spoken videos a month for the whole app, or about 6 users who use all 5 imports.
+- Silent videos and text shown only on screen still need typing. Misheard words are possible, so users must check the draft.
+- The import stops working if TikTok blocks Supadata or its free plan changes.
+- The `AGENTS.md` rule against scraping captions is replaced: captions may only be read through Supadata, within these limits.

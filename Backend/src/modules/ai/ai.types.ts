@@ -12,6 +12,7 @@ export const aiRecipeRequestSchema = z.object({
 export const recipeDraftRequestSchema = z.object({
   rawText: z.string().trim().min(20).max(4_000),
   videoUrl: tikTokUrlSchema.optional(),
+  isSpokenText: z.boolean().default(false),
 });
 
 export const cookingPlanSchema = z.object({

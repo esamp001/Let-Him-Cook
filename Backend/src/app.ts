@@ -13,6 +13,7 @@ import { conversationsRouter } from './modules/conversations/conversations.route
 import { favoritesRouter } from './modules/favorites/favorites.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { moderationRouter } from './modules/moderation/moderation.routes.js';
+import { recipeImportRouter } from './modules/recipe-imports/recipe-import.routes.js';
 import { recipeRouter } from './modules/recipes/recipe.routes.js';
 import { shoppingListRouter } from './modules/shopping-list/shopping-list.routes.js';
 
@@ -33,6 +34,7 @@ app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/ai', aiRouter);
 app.use('/api/v1/recipes', recipeRouter);
+app.use('/api/v1/recipe-imports', recipeImportRouter);
 app.use('/api/v1/community', communityRouter);
 app.use('/api/v1/moderation', moderationRouter);
 app.use('/api/v1/favorites', favoritesRouter);

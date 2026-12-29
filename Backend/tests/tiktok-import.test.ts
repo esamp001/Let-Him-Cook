@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keepStatedIngredientDetails } from '../src/back-end-helpers/recipe-draft.helpers.js';
+import { keepStatedDetails } from '../src/back-end-helpers/recipe-draft.helpers.js';
 import { getTikTokPostUrl, isTikTokUrl } from '../src/back-end-helpers/tiktok.helpers.js';
 import { recipeDraftRequestSchema } from '../src/modules/ai/ai.types.js';
 import { createCommunityRecipeSchema, submitRecipeRequestSchema } from '../src/modules/community/community.schemas.js';
@@ -79,12 +79,12 @@ test('invented quantities and optional marks are removed from a draft', () => {
     ingredients: quantities.map((quantity) => ({ name: 'Ingredient', quantity, optional: true })),
     steps: ['Cook.'],
   });
-  const draft = keepStatedIngredientDetails(toDraft(['500g', 'some', '3 tablespoons', '1 tbsp']), '500g shrimp, some garlic, 3 tbsp butter and calamansi.');
+  const draft = keepStatedDetails(toDraft(['500g', 'some', '3 tablespoons', '1 tbsp']), '500g shrimp, some garlic, 3 tbsp butter and calamansi.');
 
   assert.deepEqual(draft.ingredients.map((ingredient) => ingredient.quantity), ['500g', 'some', '3 tablespoons', 'Not specified']);
   assert.equal(draft.ingredients.some((ingredient) => ingredient.optional), false);
 
-  const wordedDraft = keepStatedIngredientDetails(toDraft(['1 cup', '1/2 tsp', '2 cloves']), 'One cup rice, ½ tsp salt, dalawang cloves garlic. Chili is optional.');
+  const wordedDraft = keepStatedDetails(toDraft(['1 cup', '1/2 tsp', '2 cloves']), 'One cup rice, ½ tsp salt, dalawang cloves garlic. Chili is optional.');
 
   assert.deepEqual(wordedDraft.ingredients.map((ingredient) => ingredient.quantity), ['1 cup', '1/2 tsp', '2 cloves']);
   assert.equal(wordedDraft.ingredients[0].optional, true);

@@ -15,3 +15,11 @@ export const browseRecipeQuerySchema = z.object({
   ingredient: z.string().trim().max(80).default(''),
   source: z.enum(['all', 'themealdb', 'community']).default('all'),
 });
+
+// Wiktionary groups definitions by language code; only Tagalog ("tl") is used.
+export const wiktionaryResponseSchema = z.object({
+  tl: z.array(z.object({
+    partOfSpeech: z.string(),
+    definitions: z.array(z.object({ definition: z.string() })),
+  })).default([]),
+});

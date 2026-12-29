@@ -120,7 +120,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 |---|---|---|
 | Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
 | Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
-| Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
+| Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their source tag, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. Before any search, the title is "Recipes for you" and the empty state links to Home. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |

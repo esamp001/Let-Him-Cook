@@ -400,3 +400,34 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - Opening a recipe with a linked photo contacts the other site. The page address is not sent to it.
 - Photos make the database larger. Move them to file storage if that becomes a problem.
 - A copy in someone's Saved tab keeps the photo address from when they saved it.
+
+## ADR 0019: Search community recipes in chat
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Chat searched only TheMealDB. A user with pork belly got no results, although a published community recipe, Sinigang na Malapot, uses it. TheMealDB has no recipes under "pork belly".
+
+**Decision:** Chat searches TheMealDB and published community recipes together.
+
+- **Ranking:** recipes that use more of the user's ingredients come first, then those with fewer ingredients overall. The source does not affect the rank.
+- **Matching:** code compares the names. "Pork" finds "pork belly", but not the other way around. "Fish" does not find "fish sauce".
+- **Tagalog:** each new word in a published recipe is looked up once in Wiktionary, a free online dictionary, and saved in `ingredient_translations`. Only recipe words are sent, never what the user typed. If the dictionary is unavailable, the search continues with the saved words.
+- **Owned ingredients:** only the same ingredient counts as owned, so having pork does not remove pork belly from the shopping list.
+- **No match for a meat cut:** chat offers a search with the plain meat, and the reply says what was used instead.
+- **Visibility:** only published recipes are searched or used to answer questions about shown recipes.
+
+**Alternatives considered:**
+
+- **Search community recipes only when TheMealDB has no match:** a better community match would stay hidden behind a weaker one.
+- **Let AI match ingredients:** slower, and exact comparisons must not rely on AI.
+- **A fixed Tagalog word list in the code:** it is static application data, and every missing name would need a code change.
+- **Translate with the local AI:** in a test, `qwen3:4b` got about half of 12 names wrong, such as liempo as mushroom.
+- **Widen "pork belly" to "pork" automatically:** the user would get recipes for a different cut without choosing it.
+
+**Consequences:**
+
+- A word Wiktionary does not have only matches when the user's search uses the same word.
+- The first search after new recipes are published is slower. Each search looks up at most 10 new words, and Wiktionary limits how often it can be asked.
+- Words with several meanings keep all of them, so a wrong match is possible but unlikely.
+- Every search reads all published community recipes. Search in the database if the catalog grows large.

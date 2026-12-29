@@ -101,11 +101,12 @@ export const getTheMealDbIngredientCandidates = (ingredient: string): readonly s
  * Name: matchesCuisine.
  * Returns: Whether the recipe's area matches the requested cuisine.
  * Parameters: external recipe and requested cuisine.
- * Description: Applies the supported TheMealDB area filter, including any cuisine.
+ * Description: Applies the cuisine filter. TheMealDB lists an area, and community recipes list the cuisine itself.
  */
 export const matchesCuisine = (recipe: ExternalRecipe, cuisine: string) => {
   if (cuisine === 'any') return true;
-  return (cuisineAreas[cuisine] ?? []).includes(recipe.area?.toLowerCase() ?? '');
+  const area = recipe.area?.toLowerCase() ?? '';
+  return area === cuisine || (cuisineAreas[cuisine] ?? []).includes(area);
 };
 
 /**

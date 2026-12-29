@@ -12,4 +12,6 @@ export interface AiRecipe {
   recommendationReason: string;
   alreadyHave: AiIngredient[];
   imageUrl?: string | null;
+  source?: Recipe['source'];
+  sourceUrl?: string | null;
 }

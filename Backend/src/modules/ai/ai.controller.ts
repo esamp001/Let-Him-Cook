@@ -3,49 +3,95 @@ import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, t
 import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ollama.client.js';
 import { getTheMealDbRecipeById, searchTheMealDbRecipes, searchTheMealDbRecipesByCuisine } from '../recipes/themealdb.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
-import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
+import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
+import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
 import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
 import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
+import { matchesCuisine } from '../../back-end-helpers/themealdb-recipe.helpers.js';
+import { listPublishedCommunityRecipes } from '../recipes/recipe.repository.js';
+import { findIngredientTranslations, saveIngredientTranslation } from '../recipes/ingredient-translation.repository.js';
+import type { IngredientTranslations } from '../recipes/recipe.types.js';
 import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
+import { translateTagalogWord } from '../recipes/wiktionary.client.js';
+
+const maxLookupsPerSearch = 10;
 
 // File Helpers
-const getRecipesForPlan = async (plan: CookingPlan) => {
-  const externalRecipes = plan.ingredients.length > 0
-    ? await searchTheMealDbRecipes(plan.ingredients, plan.cuisine)
-    : await searchTheMealDbRecipesByCuisine(plan.cuisine);
-  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
+// Looks up each new word of the published recipes once, so later searches only read the database.
+const getIngredientTranslations = async (communityRecipes: ExternalRecipe[], requestedIngredients: string[]): Promise<IngredientTranslations> => {
+  const recipeWords = [...new Set(communityRecipes.flatMap((recipe) => recipe.ingredients.flatMap(({ name }) => getIngredientWords(name))))];
+  const translations = await findIngredientTranslations([...recipeWords, ...requestedIngredients.flatMap(getIngredientWords)]);
 
-  if (externalRecipes.length > 0) {
-    const highlights = await selectExternalRecipeHighlights(plan, externalRecipes.slice(0, 5));
-    return { reply: formatExternalRecipeExplanation(plan, externalRecipes, highlights.recipeIds), recipes: externalRecipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)), fallbackOptions: [] };
+  try {
+    // Only words from published recipes are sent to the dictionary, never what the user typed.
+    for (const word of recipeWords.filter((recipeWord) => !translations.has(recipeWord)).slice(0, maxLookupsPerSearch)) {
+      const englishNames = await translateTagalogWord(word);
+      await saveIngredientTranslation(word, englishNames);
+      translations.set(word, englishNames);
+    }
+  } catch (error) {
+    // The dictionary is optional: search with the saved words now, and try the rest on the next search.
+    console.warn('Ingredient translation stopped.', error instanceof Error ? error.message : error);
   }
 
-  return { reply: '', recipes: [], fallbackOptions: getFallbackOptions(plan.cuisine) };
+  return translations;
+};
+
+const searchRecipes = async (ingredients: string[], cuisine: CookingPlan['cuisine'], rankingIngredients = ingredients) => {
+  const publishedRecipes = (await listPublishedCommunityRecipes()).map(toCommunitySourceRecipe);
+  const translations = await getIngredientTranslations(publishedRecipes, rankingIngredients);
+  const communityRecipes = publishedRecipes
+    .filter((recipe) => matchesCuisine(recipe, cuisine) && (ingredients.length === 0 || countMatchedIngredients(recipe, ingredients, translations) > 0));
+  const mealDbRecipes = ingredients.length > 0
+    ? await searchTheMealDbRecipes(ingredients, cuisine)
+    : await searchTheMealDbRecipesByCuisine(cuisine);
+
+  return { recipes: rankByIngredients([...communityRecipes, ...mealDbRecipes], rankingIngredients, translations), translations };
+};
+
+const describeRecipes = async (plan: CookingPlan, recipes: ExternalRecipe[], translations: IngredientTranslations) => {
+  const highlights = await selectExternalRecipeHighlights(plan, recipes.slice(0, 5));
+
+  return {
+    reply: formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds, translations),
+    recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, plan.ingredients, translations)),
+  };
+};
+
+const getRecipesForPlan = async (plan: CookingPlan) => {
+  const { recipes, translations } = await searchRecipes(plan.ingredients, plan.cuisine);
+
+  if (recipes.length === 0) return { reply: formatNoRecipeMatchReply(plan.cuisine), recipes: [], fallbackOptions: getFallbackOptions(plan) };
+
+  return { ...await describeRecipes(plan, recipes, translations), fallbackOptions: [] };
 };
 
 const getFallbackRecipes = async (plan: CookingPlan, choice: FallbackChoice) => {
-  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
+  if (choice === 'broaden_ingredients') {
+    const broaderPlan = { ...plan, ingredients: getBroaderIngredients(plan.ingredients) ?? plan.ingredients };
+    const { recipes, translations } = await searchRecipes(broaderPlan.ingredients, plan.cuisine);
+    if (recipes.length === 0) return { reply: `I couldn't find recipes with ${broaderPlan.ingredients.join(', ')} either.`, recipes: [] };
 
-  if (choice === 'relax_ingredients') {
-    const recipes = await searchTheMealDbRecipesByCuisine(plan.cuisine);
-    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
+    const { reply } = await describeRecipes(broaderPlan, recipes, translations);
     return {
-      reply: highlights
-        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
-        : `I still couldn't find ${formatCuisineName(plan.cuisine)} recipes from our recipe source.`,
-      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
+      reply: `These use ${broaderPlan.ingredients.join(', ')} instead of ${plan.ingredients.join(', ')}, so check the cut before you cook. ${reply}`,
+      // Owned ingredients still come from what the user really has.
+      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, plan.ingredients, translations)),
     };
   }
 
+  if (choice === 'relax_ingredients') {
+    const { recipes, translations } = await searchRecipes([], plan.cuisine, plan.ingredients);
+    if (recipes.length === 0) return { reply: `I still couldn't find ${formatCuisineName(plan.cuisine)} recipes.`, recipes: [] };
+
+    return describeRecipes(plan, recipes, translations);
+  }
+
   if (choice === 'relax_cuisine') {
-    const recipes = await searchTheMealDbRecipes(plan.ingredients, 'any');
-    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
-    return {
-      reply: highlights
-        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
-        : 'I could not find source recipes for those ingredients.',
-      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
-    };
+    const { recipes, translations } = await searchRecipes(plan.ingredients, 'any');
+    if (recipes.length === 0) return { reply: 'I could not find recipes for those ingredients.', recipes: [] };
+
+    return describeRecipes(plan, recipes, translations);
   }
 
   throw new Error(`Unsupported recipe fallback choice: ${choice}`);
@@ -53,9 +99,11 @@ const getFallbackRecipes = async (plan: CookingPlan, choice: FallbackChoice) => 
 
 const getShownRecipes = async (shownRecipeIds: string[]) => {
   const shownRecipes: ExternalRecipe[] = [];
+  // Only published recipes are listed, so a recipe hidden since it was shown is not sent to the AI.
+  const communityRecipes = shownRecipeIds.some((id) => id.startsWith('community:')) ? (await listPublishedCommunityRecipes()).map(toCommunitySourceRecipe) : [];
 
   for (const id of shownRecipeIds) {
-    const recipe = await getTheMealDbRecipeById(id);
+    const recipe = communityRecipes.find((communityRecipe) => communityRecipe.id === id) ?? await getTheMealDbRecipeById(id);
     if (recipe) shownRecipes.push(recipe);
   }
 
@@ -235,7 +283,7 @@ export const continueCookingConversation: RequestHandler = async (request, respo
 
     response.status(200).json({
       data: {
-        reply: hasFallbackOptions ? formatNoRecipeMatchReply(searchPlan.cuisine) : recipeResult.reply,
+        reply: recipeResult.reply,
         action: hasFallbackOptions ? 'choose_fallback' : 'generate_recipe',
         plan: searchPlan,
         followUpOptions: [],

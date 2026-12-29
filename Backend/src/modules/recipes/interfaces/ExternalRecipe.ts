@@ -1,3 +1,4 @@
+import type { BrowseRecipe } from './BrowseRecipe.js';
 import type { ExternalRecipeIngredient } from './ExternalRecipeIngredient.js';
 
 export interface ExternalRecipe {
@@ -8,4 +9,6 @@ export interface ExternalRecipe {
   imageUrl: string | null;
   ingredients: ExternalRecipeIngredient[];
   steps: string[];
+  // Set only for a published community recipe; otherwise the recipe comes from TheMealDB.
+  communityRecipe?: BrowseRecipe;
 }

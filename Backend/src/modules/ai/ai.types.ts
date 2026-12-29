@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { tikTokUrlSchema } from '../recipes/recipe.schemas.js';
 import { aiChatTurnSchema, aiExternalRecipeHighlightsSchema, aiIngredientResolutionSchema, chatHistoryMessageSchema, cuisinePreferenceSchema } from './ai.schemas.js';
 
-export const fallbackChoiceSchema = z.enum(['relax_ingredients', 'relax_cuisine']);
+export const fallbackChoiceSchema = z.enum(['broaden_ingredients', 'relax_ingredients', 'relax_cuisine']);
 
 export const aiRecipeRequestSchema = z.object({
   message: z.string().trim().min(1).max(1_000),

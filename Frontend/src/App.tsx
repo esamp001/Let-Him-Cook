@@ -53,7 +53,8 @@ const mapAiRecipe = (recipe: AiRecipe): Recipe => {
     id: recipe.id,
     title: recipe.title,
     description: `${recipe.description} ${recipe.recommendationReason}`,
-    imageUrl: recipe.imageUrl ?? generatedRecipeImage,
+    // A community recipe without a photo says so; a stock photo would show a different dish.
+    imageUrl: recipe.imageUrl ?? (recipe.source === 'community' ? '' : generatedRecipeImage),
     cookingTimeMinutes: recipe.cookingTimeMinutes,
     difficulty: recipe.difficulty,
     ingredients: recipe.ingredients.map((ingredient) => ({
@@ -63,6 +64,8 @@ const mapAiRecipe = (recipe: AiRecipe): Recipe => {
       isOwned: availableIngredients.has(ingredient.name.toLowerCase()),
     })),
     steps: recipe.steps,
+    source: recipe.source,
+    sourceUrl: recipe.sourceUrl,
   };
 };
 

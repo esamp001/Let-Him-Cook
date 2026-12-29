@@ -80,6 +80,10 @@ Page titles are not consistent yet; see section 8.
 - One `primary` button for the main action in an area. Use `danger` for destructive actions and confirm before deleting.
 - Labels are verbs in sentence case, such as "Find recipes".
 
+### User avatar
+
+- Always use `UserAvatar` for the current user. It shows the first letter of their name, or a person icon for a guest, in `primary` on `successSurface`.
+
 ### Recipe cards
 
 - Always use `RecipeCard`, so photo, heart, source tag, title, time, and difficulty match everywhere.
@@ -99,7 +103,7 @@ Every list handles all four:
 | Feature | Where | How it looks and behaves |
 |---|---|---|
 | Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and suggestion pills under "Try:". Searching opens the chat. |
-| Cooking chat | Chat | Past chats beside the conversation. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
+| Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes appear as cards only when asked for. A **Find recipes** button appears when the user names ingredients. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |

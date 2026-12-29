@@ -1,8 +1,9 @@
 import { cloneElement, type CSSProperties, type ReactElement } from 'react';
 import { BookOutlined, DisconnectOutlined, LogoutOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
-import { Avatar, Badge, Button, Dropdown, Modal, Tag, message, type MenuProps } from 'antd';
+import { Badge, Button, Dropdown, Modal, Tag, message, type MenuProps } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChefHatIcon } from './ChefHatIcon';
+import { UserAvatar } from './UserAvatar';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { buildLoginPath } from '../front-end-helpers/auth-redirect.helpers';
 import type { NavbarProps } from '../types/interfaces/NavbarProps';
@@ -31,11 +32,6 @@ const avatarButtonStyle: CSSProperties = {
 };
 const activeAvatarButtonStyle: CSSProperties = {
   borderColor: culinaryPalette.primary
-};
-const avatarStyle: CSSProperties = {
-  background: culinaryPalette.successSurface,
-  color: culinaryPalette.primary,
-  fontWeight: 700
 };
 const userMenuPanelStyle: CSSProperties = {
   minWidth: 240,
@@ -182,12 +178,7 @@ export const Navbar = ({ shoppingListCount = 0 }: NavbarProps) => {
               popupRender={(menu) => (
                 <div style={userMenuPanelStyle}>
                   <div style={userMenuHeaderStyle}>
-                    <Avatar
-                      size={40}
-                      style={avatarStyle}
-                    >
-                      {currentUser.name.charAt(0).toUpperCase()}
-                    </Avatar>
+                    <UserAvatar size={40} />
                     <div>
                       <p style={userMenuNameStyle}>{currentUser.name}</p>
                       <p style={userMenuEmailStyle}>{currentUser.email}</p>
@@ -205,12 +196,7 @@ export const Navbar = ({ shoppingListCount = 0 }: NavbarProps) => {
                 aria-label={`Account menu for ${currentUser.name}`}
                 style={{ ...avatarButtonStyle, ...(isMyRecipes ? activeAvatarButtonStyle : {}) }}
               >
-                <Avatar
-                  size={32}
-                  style={avatarStyle}
-                >
-                  {currentUser.name.charAt(0).toUpperCase()}
-                </Avatar>
+                <UserAvatar size={32} />
               </Button>
             </Dropdown>
           ) : (

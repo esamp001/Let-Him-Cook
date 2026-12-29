@@ -1,8 +1,9 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, MessageOutlined, PlusOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, MessageOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button, Input, Spin } from 'antd';
 import { ChefHatIcon } from '../components/ChefHatIcon';
 import { RecipeCard } from '../components/RecipeCard';
+import { UserAvatar } from '../components/UserAvatar';
 import type { CookingChatPageProps } from '../types/interfaces/CookingChatPageProps';
 import { culinaryPalette } from '../theme/themeConfig';
 
@@ -125,7 +126,8 @@ const styles: Record<string, CSSProperties> = {
     background: 'transparent'
   },
   userAvatar: {
-    background: culinaryPalette.accent
+    flexShrink: 0,
+    border: `2px solid ${culinaryPalette.border}`
   },
   bubble: {
     maxWidth: '78%',
@@ -346,7 +348,12 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
 
                 return (
                   <div key={chatMessage.id} style={{ ...styles.row, ...(isUser ? styles.userRow : styles.assistantRow) }}>
-                    {isUser && <span style={{ ...styles.avatar, ...styles.userAvatar }}><UserOutlined /></span>}
+                    {isUser && (
+                      <UserAvatar
+                        size={34}
+                        style={styles.userAvatar}
+                      />
+                    )}
                     <div style={isUser ? styles.userContent : styles.assistantContent}>
                       {!isUser && (
                         <div style={styles.assistantStatus}>

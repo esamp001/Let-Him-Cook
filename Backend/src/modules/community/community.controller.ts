@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
-import { canSubmitForReview, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
-import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, findRecipeRow, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, submitRecipeForReview } from './community.repository.js';
-import { createCommunityRecipeSchema, recipeIdParamsSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
+import { canSubmitForReview, canViewRecipe, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
+import { buildRecipePhotoUrl, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
+import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, deleteRecipePhoto, findRecipeRow, findUploadedPhoto, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, saveRecipePhoto, submitRecipeForReview } from './community.repository.js';
+import { createCommunityRecipeSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
+import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
 
 const recipeNotFoundError = {
   error: {
@@ -176,6 +179,158 @@ export const submitMyRecipe: RequestHandler = async (request, response, next) =>
   }
 };
 
+export const savePhotoLink: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+
+  if (!authUser) {
+    throw new Error('savePhotoLink must run after requireAuth.');
+  }
+
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const parsedRequest = recipePhotoLinkRequestSchema.safeParse(request.body);
+
+  if (!parsedRequest.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Paste a photo link that starts with https://.',
+      },
+    });
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+  const { photoUrl } = parsedRequest.data;
+
+  let photoResult: RecipePhotoResult;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+
+    if (!recipe || recipe.author_user_id !== authUser.id) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    photoResult = await saveRecipePhoto(recipeId, photoUrl, null);
+
+    response.status(200).json({ data: photoResult });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const uploadPhoto: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+
+  if (!authUser) {
+    throw new Error('uploadPhoto must run after requireAuth.');
+  }
+
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const uploadedPhoto: unknown = request.body;
+
+  if (!isJpegPhoto(uploadedPhoto)) {
+    response.status(400).json({
+      error: {
+        code: 'INVALID_PHOTO',
+        message: 'Choose a JPG, PNG, or WebP photo.',
+      },
+    });
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+
+  let photoResult: RecipePhotoResult;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+
+    if (!recipe || recipe.author_user_id !== authUser.id) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    photoResult = await saveRecipePhoto(recipeId, buildRecipePhotoUrl(recipeId, randomUUID()), uploadedPhoto);
+
+    response.status(200).json({ data: photoResult });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removePhoto: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+
+  if (!authUser) {
+    throw new Error('removePhoto must run after requireAuth.');
+  }
+
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+
+    if (!recipe || recipe.author_user_id !== authUser.id) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    await deleteRecipePhoto(recipeId);
+
+    response.status(200).json({ data: { imageUrl: null, status: recipe.status } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPhoto: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+    const uploadedPhoto = recipe && canViewRecipe(recipe, authUser) ? await findUploadedPhoto(recipeId) : undefined;
+
+    if (!uploadedPhoto) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    // Shared caches must not keep a photo that may belong to a private recipe.
+    response.set('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(uploadedPhoto);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getFeedback: RequestHandler = async (request, response, next) => {
   const { authUser } = response.locals;
   const parsedParams = recipeIdParamsSchema.safeParse(request.params);
@@ -191,9 +346,8 @@ export const getFeedback: RequestHandler = async (request, response, next) => {
 
   try {
     const recipe = await findRecipeRow(recipeId);
-    const canView = recipe && (recipe.status === 'published' || recipe.author_user_id === authUser?.id || authUser?.role === 'admin');
 
-    if (!recipe || !canView) {
+    if (!recipe || !canViewRecipe(recipe, authUser)) {
       response.status(404).json(recipeNotFoundError);
       return;
     }

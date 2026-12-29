@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { getStatusAfterPhotoChange } from '../../back-end-helpers/community-moderation.helpers.js';
 import { toCommunityRecipe } from '../../back-end-helpers/community-recipe.helpers.js';
 import { getTikTokPostUrl } from '../../back-end-helpers/tiktok.helpers.js';
 import { db } from '../../database/knex.js';
@@ -9,6 +10,7 @@ import type { NewCommunityRecipe, RecipeReaction, ReportReason } from './communi
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { CommunityRecipeRow } from './interfaces/CommunityRecipeRow.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
+import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
 
 export const communityRecipeColumns = [
   'community_recipes.id',
@@ -109,6 +111,51 @@ export const submitRecipeForReview = async (recipeId: string, note: string): Pro
   });
 };
 
+// uploadedPhoto is null when the owner uses a photo link instead of a file.
+export const saveRecipePhoto = async (recipeId: string, imageUrl: string, uploadedPhoto: Buffer | null): Promise<RecipePhotoResult> => {
+  return db.transaction(async (transaction) => {
+    // Lock the recipe so a moderator's decision cannot change its status halfway through.
+    const { status: currentStatus } = await transaction('community_recipes')
+      .where({ id: recipeId })
+      .forUpdate()
+      .first<Pick<CommunityRecipeRow, 'status'>>('status');
+    const status = getStatusAfterPhotoChange(currentStatus);
+
+    if (uploadedPhoto) {
+      await transaction('recipe_photos')
+        .insert({ recipe_id: recipeId, photo: uploadedPhoto })
+        .onConflict('recipe_id')
+        .merge({ photo: uploadedPhoto, updatedAt: transaction.fn.now() });
+    } else {
+      await transaction('recipe_photos').where({ recipe_id: recipeId }).delete();
+    }
+
+    await transaction('community_recipes')
+      .where({ id: recipeId })
+      .update({ image_url: imageUrl, status, updatedAt: transaction.fn.now() });
+
+    if (status !== currentStatus) {
+      await transaction('community_recipes').where({ id: recipeId }).update({ submitted_at: transaction.fn.now() });
+      await transaction('recipe_moderation_events').insert({ id: randomUUID(), recipe_id: recipeId, moderator_user_id: null, action: 'submitted', note: 'Sent back for review because the author changed the photo.' });
+    }
+
+    return { imageUrl, status };
+  });
+};
+
+export const deleteRecipePhoto = async (recipeId: string): Promise<void> => {
+  await db.transaction(async (transaction) => {
+    await transaction('recipe_photos').where({ recipe_id: recipeId }).delete();
+    await transaction('community_recipes').where({ id: recipeId }).update({ image_url: null, updatedAt: transaction.fn.now() });
+  });
+};
+
+export const findUploadedPhoto = async (recipeId: string): Promise<Buffer | undefined> => {
+  const uploadedPhoto = await db('recipe_photos').select<{ photo: Buffer }>('photo').where({ recipe_id: recipeId }).first();
+
+  return uploadedPhoto?.photo;
+};
+
 export const getRecipeFeedback = async (recipe: CommunityRecipeRow, userId: string | undefined): Promise<RecipeFeedback> => {
   const myReaction = userId
     ? await db('recipe_reactions').select<{ reaction: RecipeReaction }>('reaction').where({ recipe_id: recipe.id, user_id: userId }).first()
@@ -124,6 +171,7 @@ export const getRecipeFeedback = async (recipe: CommunityRecipeRow, userId: stri
     myReaction: myReaction?.reaction ?? null,
     hasOpenReport: Boolean(openReport),
     isOwner: userId !== undefined && recipe.author_user_id === userId,
+    status: recipe.status,
   };
 };
 

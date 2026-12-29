@@ -3,6 +3,7 @@ import { Card, Tag } from 'antd';
 import { ClockCircleOutlined, HeartOutlined, HeartFilled, FireOutlined } from '@ant-design/icons';
 import { formatSaveCount } from '../front-end-helpers/favorites.helpers';
 import { useFavorites } from '../hooks/useFavorites';
+import { RecipePhoto } from './RecipePhoto';
 import type { RecipeCardProps } from '../types/interfaces/RecipeCardProps';
 import { culinaryPalette } from '../theme/themeConfig';
 import './RecipeCard.css';
@@ -38,11 +39,11 @@ export const RecipeCard = ({ recipe, onSelect }: RecipeCardProps) => {
       onClick={() => onSelect?.(recipe)}
       cover={
         <div className="recipe-card-cover">
-          {recipe.imageUrl ? (
-            <img alt={recipe.title} src={recipe.imageUrl} className="recipe-card-image" loading="lazy" />
-          ) : (
-            <div className="recipe-card-image" style={{ display: 'grid', placeItems: 'center', background: '#E8EEE9', color: '#52675C' }}>No photo available</div>
-          )}
+          <RecipePhoto
+            imageUrl={recipe.imageUrl}
+            title={recipe.title}
+            className="recipe-card-image"
+          />
           <button
             type="button"
             className="favorite-button"

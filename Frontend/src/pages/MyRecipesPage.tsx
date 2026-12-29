@@ -18,7 +18,6 @@ import type { RecipeDraft } from '../types/interfaces/RecipeDraft';
 import type { RecipeDraftApiResponse } from '../types/interfaces/RecipeDraftApiResponse';
 import type { MyRecipesPageProps } from '../types/interfaces/MyRecipesPageProps';
 import { culinaryPalette } from '../theme/themeConfig';
-import generatedRecipeImage from '../assets/Rustic Herb Chicken Bowl with Fresh Garnishes.png';
 
 const styles: Record<string, CSSProperties> = {
   page: {
@@ -158,7 +157,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const [busyRecipeId, setBusyRecipeId] = useState<string | null>(null);
   const userId = currentUser?.id;
   const canImportFromLink = Boolean(linkImportUsage?.enabled && linkImportUsage.remaining > 0 && currentUser?.emailVerified);
-  const myUiRecipes: Recipe[] = myRecipes.map((recipe) => ({ ...toBrowseUiRecipe(recipe), imageUrl: recipe.imageUrl ?? generatedRecipeImage }));
+  const myUiRecipes: Recipe[] = myRecipes.map(toBrowseUiRecipe);
 
   useEffect(() => {
     if (!userId) {
@@ -360,7 +359,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
       const { recipe } = response.data;
       setMyRecipes((previousRecipes) => [recipe, ...previousRecipes]);
-      toast.success(`${recipe.title} was saved privately to My recipes.`);
+      toast.success(`${recipe.title} was saved privately to My recipes. Open it to add a photo.`);
       setDraft(null);
       setRawText('');
       setIsSpokenText(false);

@@ -1,4 +1,4 @@
-import type { RecipeReaction } from '../community';
+import type { CommunityRecipeStatus, RecipeReaction } from '../community';
 
 export interface RecipeFeedback {
   helpfulCount: number;
@@ -6,4 +6,5 @@ export interface RecipeFeedback {
   myReaction: RecipeReaction | null;
   hasOpenReport: boolean;
   isOwner: boolean;
+  status: CommunityRecipeStatus;
 }

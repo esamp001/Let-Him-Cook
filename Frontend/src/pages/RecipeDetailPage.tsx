@@ -2,13 +2,17 @@ import { useState, type CSSProperties } from 'react';
 import { Button, Checkbox } from 'antd';
 import { ArrowLeftOutlined, ClockCircleOutlined, FireOutlined, HeartOutlined, HeartFilled, PlusOutlined} from '@ant-design/icons';
 import { CommunityFeedback } from '../components/CommunityFeedback';
+import { RecipePhoto } from '../components/RecipePhoto';
+import { RecipePhotoEditor } from '../components/RecipePhotoEditor';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
 import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useFavorites } from '../hooks/useFavorites';
+import { useRecipeFeedback } from '../hooks/useRecipeFeedback';
 import type { ShoppingItem } from '../types/interfaces/ShoppingItem';
 import type { RecipeDetailPageProps } from '../types/interfaces/RecipeDetailPageProps';
+import type { RecipePhotoResult } from '../types/interfaces/RecipePhotoResult';
 import { culinaryPalette } from '../theme/themeConfig';
 
 const styles: Record<string, CSSProperties> = {
@@ -33,6 +37,7 @@ const styles: Record<string, CSSProperties> = {
     padding: '6px 0'
   },
   hero: {
+    position: 'relative',
     width: '100%',
     height: 380,
     borderRadius: 20,
@@ -40,10 +45,10 @@ const styles: Record<string, CSSProperties> = {
     marginBottom: 24,
     boxShadow: '0 10px 25px rgba(0, 0, 0, 0.08)'
   },
-  image: {
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover'
+  photoActions: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16
   },
   header: {
     marginBottom: 32
@@ -224,6 +229,7 @@ const RecipeDetailPage = ({
   recipe,
   onBack,
   onAddToShoppingList,
+  onPhotoChange,
 }: RecipeDetailPageProps) => {
 
   const missingIngredientsCount = recipe.ingredients.filter((ing) => !ing.isOwned).map((ing) => ing.name)
@@ -232,8 +238,16 @@ const RecipeDetailPage = ({
   const favorite = isFavorite(recipe.id);
   const tikTokUrl = recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) ? recipe.sourceUrl : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
+  const { feedback, setFeedback } = useRecipeFeedback(communityRecipeId);
+  const [imageUrl, setImageUrl] = useState<string | null>(recipe.imageUrl);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>( missingIngredientsCount);
 
+
+  const handlePhotoChange = (photo: RecipePhotoResult) => {
+    setImageUrl(photo.imageUrl);
+    if (feedback) setFeedback({ ...feedback, status: photo.status });
+    onPhotoChange();
+  };
 
   const toggleIngredient = (name: string) => {
     setSelectedIngredients((prev) =>
@@ -271,11 +285,20 @@ const RecipeDetailPage = ({
 
       {/* Hero Banner Image */}
       <div style={styles.hero}>
-        {recipe.imageUrl ? <img
-          src={recipe.imageUrl}
-          alt={recipe.title}
-          style={styles.image}
-        /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: '#E8EEE9', color: '#52675C' }}>No photo available</div>}
+        <RecipePhoto
+          imageUrl={imageUrl}
+          title={recipe.title}
+        />
+        {communityRecipeId && feedback?.isOwner && (
+          <div style={styles.photoActions}>
+            <RecipePhotoEditor
+              recipeId={communityRecipeId}
+              hasPhoto={Boolean(imageUrl)}
+              status={feedback.status}
+              onPhotoChange={handlePhotoChange}
+            />
+          </div>
+        )}
       </div>
 
       {/* Header Info */}
@@ -311,7 +334,13 @@ const RecipeDetailPage = ({
           <p style={styles.description}>{recipe.description}</p>
         )}
 
-        {communityRecipeId && <CommunityFeedback recipeId={communityRecipeId} />}
+        {communityRecipeId && feedback && (
+          <CommunityFeedback
+            recipeId={communityRecipeId}
+            feedback={feedback}
+            onFeedbackChange={setFeedback}
+          />
+        )}
       </div>
 
       {/* Ingredients and steps, stacked beside the TikTok video when there is one */}

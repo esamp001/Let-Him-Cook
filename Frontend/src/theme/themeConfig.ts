@@ -19,6 +19,7 @@ export const culinaryPalette = {
   successSurface: '#F0FDF4',
   warmSurface: '#F4EFE6',
   warmBorder: '#EAE3D5',
+  photoPlaceholder: '#E8EEE9',
 } as const;
 
 export const culinaryTheme: ThemeConfig = {

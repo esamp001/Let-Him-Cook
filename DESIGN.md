@@ -23,6 +23,7 @@ Use `culinaryPalette` names, never new hex values.
 | `primaryHover` | `#134E4A` | Hover state of primary items |
 | `accent` | `#EA580C` | Saved heart, logo accent. Icons and large text only |
 | `accentOnPhoto` | `#FF8A4C` | Saved heart on the dark button over a recipe photo |
+| `photoPlaceholder` | `#E8EEE9` | Background where a recipe has no photo |
 | `pageBackground` | `#FAF9F6` | Page background |
 | `surface` | `#FFFFFF` | Cards, inputs, navigation |
 | `surfaceMuted`, `warmSurface` | `#EFECE6`, `#F4EFE6` | Quiet panels |
@@ -91,6 +92,12 @@ Page titles are not consistent yet; see section 8.
 - The heart button shows how many people saved the recipe, such as `129` or `1.2K`. With no saves it shows only the heart, never `0`.
 - Say so when a value is missing ("Time not listed"). Never invent one.
 
+### Recipe photos
+
+- Always use `RecipePhoto`. When there is no photo, or a linked photo stops working, it shows "No photo available" on `photoPlaceholder`. Never show a stock photo for a user's own recipe.
+- Owners get **Add photo**, or **Change photo** and **Remove**, at the bottom right of the photo on the recipe page.
+- The photo window asks for a link first, then offers **Upload a photo** below an "or" divider. For a published recipe, it warns that a new photo sends the recipe back for review.
+
 ### TikTok video
 
 - Always use `TikTokPlayer`. It shows a portrait panel with a **Play video** button, and loads TikTok only after the button is pressed.
@@ -118,11 +125,12 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
 | Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. The button to add ingredients to the shopping list stays at the bottom. |
+| Recipe photos | Community recipe details, owner only | Buttons on the photo open a window with a photo link field, then an upload button. Removing a photo asks for confirmation. |
 | Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
 | My recipes | Account menu | Paste text or a TikTok link, or both. With only a link, the recipe text is filled in from the video, and the page shows how many free link imports are left. Then review the editable draft beside the video and save privately. Steps stay empty when the text has none. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
 | Shopping list | Shopping List | One card of checkable items. Checked items are crossed out. Clearing the list asks for confirmation. |
 | Sign in and accounts | Login, Verify Email, Reset Password | Fridge illustration beside a form with two tabs, plus Google sign-in. |
-| Moderation | Account menu, admins only | Recipes and Reports tabs, each with a status filter. TikTok recipes show a link to the source. Reject and unpublish are red. |
+| Moderation | Account menu, admins only | Recipes and Reports tabs, each with a status filter. Recipes show their photo, and TikTok recipes a link to the source. Reject and unpublish are red. |
 
 ## 7. Wording
 

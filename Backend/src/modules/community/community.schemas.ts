@@ -28,6 +28,10 @@ export const submitRecipeRequestSchema = z.object({
   hasPermission: z.boolean().default(false),
 }).default({});
 
+export const recipePhotoLinkRequestSchema = z.object({
+  photoUrl: z.string().trim().max(2_048).url().startsWith('https://'),
+});
+
 export const recipeReactionRequestSchema = z.object({
   reaction: recipeReactionSchema,
 });

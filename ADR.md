@@ -371,3 +371,32 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - Silent videos and text shown only on screen still need typing. Misheard words are possible, so users must check the draft.
 - The import stops working if TikTok blocks Supadata or its free plan changes.
 - The `AGENTS.md` rule against scraping captions is replaced: captions may only be read through Supadata, within these limits.
+
+## ADR 0018: Let owners add a recipe photo by link or upload
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Community recipes had a photo column but no way to fill it, so every user recipe showed "No photo available" or a stock photo of a different dish. The user asked for a photo link as the default, with upload as a second way.
+
+**Decision:** The owner can add, change, or remove the photo on the recipe page.
+
+- **Link first:** the window opens on a photo link field. Only `https://` links are accepted, and the browser checks that the link opens a picture before saving. The backend stores the link and never opens it, so it cannot be used to reach private addresses.
+- **Upload second:** the browser shrinks the picture to 1,600 pixels and converts it to JPEG, which also removes hidden details such as location. The backend accepts JPEG only, up to 2 MB, and checks the file's first bytes.
+- **Storage:** uploads are kept in PostgreSQL, in `recipe_photos`, one per recipe. They are included in database backups and are deleted with the recipe.
+- **Privacy:** an uploaded photo follows the recipe's visibility. Until the recipe is published, only the owner and admins can open it.
+- **Review:** a new photo on a published recipe sends it back to `pending_review`, so an approved recipe cannot get an unchecked photo. Removing a photo does not.
+
+**Alternatives considered:**
+
+- **Link only:** the smallest change, but the user also wanted uploads.
+- **Files on the server's disk:** needs separate backups and cleanup when a recipe is deleted.
+- **An outside storage service:** adds an account and a possible cost.
+- **The TikTok cover image:** belongs to the creator, and ADR 0017 keeps only the link.
+
+**Consequences:**
+
+- A linked photo can disappear, or be swapped by the other site after a moderator approved it. A missing one shows "No photo available"; a swapped one relies on user reports.
+- Opening a recipe with a linked photo contacts the other site. The page address is not sent to it.
+- Photos make the database larger. Move them to file storage if that becomes a problem.
+- A copy in someone's Saved tab keeps the photo address from when they saved it.

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { DislikeFilled, DislikeOutlined, FlagOutlined, LikeFilled, LikeOutlined } from '@ant-design/icons';
 import { Button, Input, Modal, Select, Space, message } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,6 @@ import { culinaryPalette } from '../theme/themeConfig';
 import type { RecipeReaction, ReportReason } from '../types/community';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { CommunityFeedbackProps } from '../types/interfaces/CommunityFeedbackProps';
-import type { RecipeFeedback } from '../types/interfaces/RecipeFeedback';
 
 const reportReasonOptions = [
   { value: 'incorrect_recipe', label: 'Incorrect recipe' },
@@ -47,34 +46,14 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const CommunityFeedback = ({ recipeId }: CommunityFeedbackProps) => {
+export const CommunityFeedback = ({ recipeId, feedback, onFeedbackChange }: CommunityFeedbackProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser } = useCurrentUser();
-  const [feedback, setFeedback] = useState<RecipeFeedback | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState<ReportReason>('incorrect_recipe');
   const [reportDetails, setReportDetails] = useState('');
-  const userId = currentUser?.id;
-
-  useEffect(() => {
-    const loadFeedback = async () => {
-      try {
-        const apiResponse = await fetch(`/api/v1/community/recipes/${recipeId}/feedback`);
-        const response = await apiResponse.json() as ApiResponse<{ feedback: RecipeFeedback }>;
-
-        // A recipe that is not published (or not yours) has no public feedback, so the bar stays hidden.
-        setFeedback(apiResponse.ok && response.data ? response.data.feedback : null);
-      } catch {
-        setFeedback(null);
-      }
-    };
-
-    void loadFeedback();
-  }, [recipeId, userId]);
-
-  if (!feedback) return null;
 
   // Returns true when the visitor can rate or report; otherwise explains what they need to do first.
   const canGiveFeedback = () => {
@@ -112,7 +91,7 @@ export const CommunityFeedback = ({ recipeId }: CommunityFeedbackProps) => {
       }
 
       const { helpfulCount, notHelpfulCount, myReaction } = response.data;
-      setFeedback({ ...feedback, helpfulCount, notHelpfulCount, myReaction });
+      onFeedbackChange({ ...feedback, helpfulCount, notHelpfulCount, myReaction });
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Unable to save your rating.');
     } finally {
@@ -136,7 +115,7 @@ export const CommunityFeedback = ({ recipeId }: CommunityFeedbackProps) => {
         throw new Error(response.error?.message ?? 'Unable to send your report.');
       }
 
-      setFeedback({ ...feedback, hasOpenReport: true });
+      onFeedbackChange({ ...feedback, hasOpenReport: true });
       setIsReportOpen(false);
       setReportDetails('');
       message.success('Thanks. A moderator will review this recipe.');

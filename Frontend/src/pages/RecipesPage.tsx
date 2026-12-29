@@ -209,6 +209,7 @@ const RecipesPage = ({
           recipe={selectedRecipe}
           onBack={() => onSelectRecipe(null)}
           onAddToShoppingList={onAddToShoppingList}
+          onPhotoChange={() => setBrowseRetryKey((previousKey) => previousKey + 1)}
         />
       </div>
     );

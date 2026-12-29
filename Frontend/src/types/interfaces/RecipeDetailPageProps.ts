@@ -5,4 +5,5 @@ export interface RecipeDetailPageProps {
   recipe: Recipe;
   onBack: () => void;
   onAddToShoppingList: (items: ShoppingItem[]) => void;
+  onPhotoChange: () => void;
 }

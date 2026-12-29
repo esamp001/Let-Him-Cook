@@ -326,6 +326,7 @@ Let Him Cook grows its Filipino recipe coverage through community contributions.
 - Published community recipes may appear in the Community recipe catalog and in personalized recipe results when they meet the user's hard filters.
 - Moderators may move a published recipe to `needs_review`, `unpublished`, or `rejected`. Do not permanently remove recipes solely from negative reactions.
 - TikTok recipes use the pasted text and an optional link (`resolveTikTokUrl`). Link imports read the caption or speech only through Supadata (`modules/recipe-imports`, ADR 0017), with 5 imports per user each month; an empty `SUPADATA_API_KEY` turns them off. Never download TikTok videos or scrape TikTok any other way, and never store the caption or speech. The submit endpoint requires `hasPermission: true` for a recipe with a source link.
+- Only the owner can add, change, or remove a recipe's photo (ADR 0018). A photo is an `https://` link or an uploaded JPEG of up to 2 MB, stored in `recipe_photos`. Changing the photo of a published recipe moves it to `pending_review`. The backend must never fetch a photo link.
 - Preserve source URLs and attribution when a submission is imported from an external source. Do not publish copied content without appropriate permission.
 
 ### Authentication and Authorization Prerequisites

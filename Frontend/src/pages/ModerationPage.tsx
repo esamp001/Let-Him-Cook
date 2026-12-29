@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { BookOutlined, FlagOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Empty, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { RecipePhoto } from '../components/RecipePhoto';
 import { SignInPrompt } from '../components/SignInPrompt';
 import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -91,6 +92,13 @@ const styles: Record<string, CSSProperties> = {
     margin: '4px 0 12px',
     fontSize: 13,
     color: culinaryPalette.textMuted
+  },
+  photo: {
+    maxWidth: 320,
+    height: 180,
+    marginBottom: 12,
+    borderRadius: 12,
+    overflow: 'hidden'
   },
   noteInput: {
     margin: '12px 0'
@@ -281,6 +289,14 @@ const ModerationPage = () => {
           <p style={styles.meta}>
             By {recipe.authorName ?? 'a deleted account'} · {recipe.cuisine ?? 'No cuisine'} · {recipe.helpfulCount} helpful, {recipe.notHelpfulCount} not helpful
           </p>
+          {recipe.imageUrl && (
+            <div style={styles.photo}>
+              <RecipePhoto
+                imageUrl={recipe.imageUrl}
+                title={recipe.title}
+              />
+            </div>
+          )}
           {recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) && (
             <p style={styles.meta}>
               From TikTok:{' '}

@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import { isTikTokUrl } from '../../back-end-helpers/tiktok.helpers.js';
 
 export const mealDbResponseSchema = z.object({
   meals: z.array(z.record(z.unknown())).nullable(),
 });
+
+export const tikTokUrlSchema = z.string().trim().max(2_048).refine(isTikTokUrl, 'Paste a TikTok link that starts with https://.');
 
 export const browseRecipeQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

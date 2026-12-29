@@ -2,8 +2,10 @@ import { useState, type CSSProperties } from 'react';
 import { Button, Checkbox } from 'antd';
 import { ArrowLeftOutlined, ClockCircleOutlined, FireOutlined, HeartOutlined, HeartFilled, PlusOutlined} from '@ant-design/icons';
 import { CommunityFeedback } from '../components/CommunityFeedback';
+import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
+import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useFavorites } from '../hooks/useFavorites';
 import type { ShoppingItem } from '../types/interfaces/ShoppingItem';
 import type { RecipeDetailPageProps } from '../types/interfaces/RecipeDetailPageProps';
@@ -93,11 +95,25 @@ const styles: Record<string, CSSProperties> = {
     color: culinaryPalette.textSecondary,
     margin: 0
   },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+  guide: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
     gap: 24,
     marginBottom: 40
+  },
+  guideVideo: {
+    flex: '0 1 260px'
+  },
+  grid: {
+    flex: '1 1 300px',
+    minWidth: 0,
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: 24
+  },
+  gridBesideVideo: {
+    gridTemplateColumns: '1fr'
   },
   card: {
     backgroundColor: culinaryPalette.surface,
@@ -214,6 +230,7 @@ const RecipeDetailPage = ({
 
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = isFavorite(recipe.id);
+  const tikTokUrl = recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) ? recipe.sourceUrl : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>( missingIngredientsCount);
 
@@ -297,57 +314,67 @@ const RecipeDetailPage = ({
         {communityRecipeId && <CommunityFeedback recipeId={communityRecipeId} />}
       </div>
 
-      {/* Two-Column Grid: Ingredients & Steps */}
-      <div style={styles.grid}>
-        {/* Left Column: Ingredients */}
-        <div style={styles.card}>
-          <div style={styles.titleRowColumn}>
-            <h2 style={styles.columnTitle}>Ingredients</h2>
-            <span style={styles.columnSubtitle}>Select to add to shopping list</span>
+      {/* Ingredients and steps, stacked beside the TikTok video when there is one */}
+      <div style={styles.guide}>
+        {tikTokUrl && (
+          <div style={styles.guideVideo}>
+            <TikTokPlayer
+              videoUrl={tikTokUrl}
+              title={recipe.title}
+            />
           </div>
+        )}
+        <div style={{ ...styles.grid, ...(tikTokUrl ? styles.gridBesideVideo : {}) }}>
+          {/* Left Column: Ingredients */}
+          <div style={styles.card}>
+            <div style={styles.titleRowColumn}>
+              <h2 style={styles.columnTitle}>Ingredients</h2>
+              <span style={styles.columnSubtitle}>Select to add to shopping list</span>
+            </div>
 
-          <div style={styles.ingredients}>
-            {recipe.ingredients.map((ing) => {
-              const isSelected = selectedIngredients.includes(ing.name);
-              return (
-                <div
-                  key={ing.name}
-                  style={{ ...styles.ingredientRow, ...(ing.isOwned ? styles.ownedIngredientRow : {}) }}
-                  onClick={() => toggleIngredient(ing.name)}
-                >
-                  <Checkbox
-                    checked={isSelected || ing.isOwned}
-                    disabled={ing.isOwned}
-                  />
-                  <div style={styles.ingredientInfo}>
-                    <span style={styles.ingredientName}>
-                      {ing.name}
-                      {ing.isOptional && (
-                        <span style={styles.optionalTag}> (optional)</span>
+            <div style={styles.ingredients}>
+              {recipe.ingredients.map((ing) => {
+                const isSelected = selectedIngredients.includes(ing.name);
+                return (
+                  <div
+                    key={ing.name}
+                    style={{ ...styles.ingredientRow, ...(ing.isOwned ? styles.ownedIngredientRow : {}) }}
+                    onClick={() => toggleIngredient(ing.name)}
+                  >
+                    <Checkbox
+                      checked={isSelected || ing.isOwned}
+                      disabled={ing.isOwned}
+                    />
+                    <div style={styles.ingredientInfo}>
+                      <span style={styles.ingredientName}>
+                        {ing.name}
+                        {ing.isOptional && (
+                          <span style={styles.optionalTag}> (optional)</span>
+                        )}
+                      </span>
+                      {ing.quantity && (
+                        <span style={styles.ingredientQuantity}>({ing.quantity})</span>
                       )}
-                    </span>
-                    {ing.quantity && (
-                      <span style={styles.ingredientQuantity}>({ing.quantity})</span>
-                    )}
+                    </div>
+                    {ing.isOwned && <span style={styles.pantryBadge}>In Pantry</span>}
                   </div>
-                  {ing.isOwned && <span style={styles.pantryBadge}>In Pantry</span>}
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Right Column: Cooking Steps */}
-        <div style={styles.card}>
-          <h2 style={styles.columnTitle}>Steps</h2>
-          <ol style={styles.steps}>
-            {recipe.steps.map((step, idx) => (
-              <li key={idx} style={styles.step}>
-                <span style={styles.stepNumber}>{idx + 1}.</span>
-                <span style={styles.stepText}>{step}</span>
-              </li>
-            ))}
-          </ol>
+          {/* Right Column: Cooking Steps */}
+          <div style={styles.card}>
+            <h2 style={styles.columnTitle}>Steps</h2>
+            <ol style={styles.steps}>
+              {recipe.steps.map((step, idx) => (
+                <li key={idx} style={styles.step}>
+                  <span style={styles.stepNumber}>{idx + 1}.</span>
+                  <span style={styles.stepText}>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </div>
 

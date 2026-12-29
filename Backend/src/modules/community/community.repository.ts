@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { toCommunityRecipe } from '../../back-end-helpers/community-recipe.helpers.js';
+import { getTikTokPostUrl } from '../../back-end-helpers/tiktok.helpers.js';
 import { db } from '../../database/knex.js';
 import type { PublishedIngredientRow } from '../recipes/interfaces/PublishedIngredientRow.js';
 import type { PublishedStepRow } from '../recipes/interfaces/PublishedStepRow.js';
@@ -63,6 +64,7 @@ export const createOwnedRecipe = async (userId: string, recipe: NewCommunityReci
         cooking_time_minutes: recipe.cookingTimeMinutes,
         difficulty: recipe.difficulty,
         source: 'community',
+        source_url: recipe.sourceUrl && (getTikTokPostUrl(recipe.sourceUrl) ?? recipe.sourceUrl),
         status: 'private',
       })
       .returning<CommunityRecipeRow[]>([...communityRecipeColumns]);
@@ -97,13 +99,13 @@ export const deleteRecipe = async (recipeId: string): Promise<void> => {
   await db('community_recipes').where({ id: recipeId }).delete();
 };
 
-export const submitRecipeForReview = async (recipeId: string): Promise<void> => {
+export const submitRecipeForReview = async (recipeId: string, note: string): Promise<void> => {
   await db.transaction(async (transaction) => {
     await transaction('community_recipes')
       .where({ id: recipeId })
       .update({ status: 'pending_review', submitted_at: transaction.fn.now(), updatedAt: transaction.fn.now() });
 
-    await transaction('recipe_moderation_events').insert({ id: randomUUID(), recipe_id: recipeId, moderator_user_id: null, action: 'submitted', note: 'Submitted by the author.' });
+    await transaction('recipe_moderation_events').insert({ id: randomUUID(), recipe_id: recipeId, moderator_user_id: null, action: 'submitted', note });
   });
 };
 

@@ -307,3 +307,29 @@ This file records every feature and significant decision: what we chose, why, an
 - Saves influence which recipes appear on Home. Chat results are still ranked by ingredients first (ADR 0005).
 - Counts are calculated from `saved_recipes` when requested, so no extra column has to be kept in step.
 - A recipe saved from both chat and Explore counts once per person.
+
+## ADR 0016: Import TikTok recipes from a link and pasted text
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Users find cooking guides on TikTok and want them as recipes in the app. TikTok's official embed service returns the video player for a link, but not the caption, so a link alone cannot supply the recipe.
+
+**Decision:** Extend the pasted-text import on My recipes (ADR 0006) with an optional TikTok link.
+
+- The user pastes the link and the recipe text. AI builds the draft from the text only. Code then replaces amounts the text never mentions with "Not specified", because the model sometimes invents them.
+- The backend accepts only `https` links on TikTok's own domains, reads the video ID from the link, and removes tracking details before saving. For the short links the TikTok app shares, it follows TikTok's redirect to the full link and never opens the page or downloads the video. If the video cannot be found, the recipe can still be saved with its link.
+- The video shows beside the draft and on the recipe page, with a "View on TikTok" source link. The TikTok player loads only after the user presses play.
+- The recipe starts private. Submitting one with a TikTok link to the community requires the user to confirm that it is theirs or that they have permission. Moderators see the link.
+- The link is stored in the existing `community_recipes.source_url` column.
+
+**Alternatives considered:**
+
+- **Also turn speech into text from an uploaded video:** handles spoken recipes, but needs file uploads, long waits, and a second AI model beside Ollama. It can be added later.
+- **Download the video from the link on the server:** the least work for users, but it appears to break TikTok's terms and could stop working at any time.
+
+**Consequences:**
+
+- Recipes that are only spoken or shown on screen must be typed by the user.
+- The video disappears from the recipe if the creator deletes it; the ingredients and steps stay.
+- Not included: other video sites, automatic captions, and TikTok search.

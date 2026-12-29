@@ -1,0 +1,23 @@
+const tikTokHosts: readonly string[] = ['www.tiktok.com', 'tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'];
+
+/**
+ * Name: isTikTokUrl.
+ * Returns: True when the text is an https link on one of TikTok's own domains.
+ * Parameters: value, the link to check.
+ * Description: Gives quick feedback in the form and keeps unsafe links from being shown. The API checks the link again.
+ */
+export const isTikTokUrl = (value: string): boolean => {
+  if (!URL.canParse(value)) return false;
+
+  const { protocol, hostname } = new URL(value);
+
+  return protocol === 'https:' && tikTokHosts.includes(hostname);
+};
+
+/**
+ * Name: getTikTokVideoId.
+ * Returns: The video's number, or null when the link does not name a video.
+ * Parameters: videoUrl, a saved TikTok link.
+ * Description: Finds the ID that TikTok's official player needs.
+ */
+export const getTikTokVideoId = (videoUrl: string): string | null => videoUrl.match(/\/video\/(\d+)/)?.[1] ?? null;

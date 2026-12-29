@@ -2,8 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Divider, Input, List, Popconfirm, Select, Space, Tag, Tooltip, Typography } from 'antd';
 import { SignInPrompt } from '../components/SignInPrompt';
+import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
+import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeCuisine } from '../types/recipe';
@@ -63,6 +65,21 @@ const styles: Record<string, CSSProperties> = {
     color: culinaryPalette.textSecondary,
     fontSize: 12,
     lineHeight: 1.45
+  },
+  recipeText: {
+    marginTop: 20
+  },
+  draftOverview: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 24
+  },
+  draftVideo: {
+    flex: '0 1 260px'
+  },
+  draftFields: {
+    flex: '1 1 300px',
+    minWidth: 0
   },
   actions: {
     display: 'flex',
@@ -127,6 +144,8 @@ const submittableStatuses: readonly CommunityRecipeStatus[] = ['private', 'rejec
 const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
   const [rawText, setRawText] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
   const [myRecipes, setMyRecipes] = useState<CommunityRecipe[]>([]);
@@ -170,6 +189,11 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       return;
     }
 
+    if (videoUrl.trim() && !isTikTokUrl(videoUrl.trim())) {
+      toast.warning('Paste a TikTok link that starts with https://, or leave it empty.');
+      return;
+    }
+
     setIsCreatingDraft(true);
     const abortController = new AbortController();
     const timeoutId = window.setTimeout(() => abortController.abort(), 190_000);
@@ -178,7 +202,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       const apiResponse = await fetch('/api/v1/ai/recipe-drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rawText }),
+        body: JSON.stringify({ rawText, videoUrl: videoUrl.trim() || undefined }),
         signal: abortController.signal,
       });
       const response = await apiResponse.json() as RecipeDraftApiResponse;
@@ -188,6 +212,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       }
 
       setDraft(response.data.draft);
+      setSourceUrl(response.data.sourceUrl);
       if (response.data.importWarning) {
         toast.warning(response.data.importWarning, { duration: 6000 });
       }
@@ -234,6 +259,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
         isOptional: ingredient.optional,
       })),
       steps: draft.steps.map((step) => step.trim()).filter(Boolean),
+      sourceUrl,
     };
 
     if (!newRecipe.title || newRecipe.ingredients.length === 0 || newRecipe.steps.length === 0) {
@@ -261,6 +287,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       toast.success(`${recipe.title} was saved privately to My recipes.`);
       setDraft(null);
       setRawText('');
+      setVideoUrl('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to save this recipe.');
     } finally {
@@ -272,7 +299,12 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     setBusyRecipeId(recipe.recipeId);
 
     try {
-      const apiResponse = await fetch(`/api/v1/community/recipes/${recipe.recipeId}/submit`, { method: 'POST' });
+      const apiResponse = await fetch(`/api/v1/community/recipes/${recipe.recipeId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // A recipe with a source link is only submitted after the user confirms permission.
+        body: JSON.stringify({ hasPermission: Boolean(recipe.sourceUrl) }),
+      });
       const response = await apiResponse.json() as ApiResponse<{ status: CommunityRecipeStatus }>;
 
       if (!apiResponse.ok || !response.data) {
@@ -322,10 +354,24 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     <section style={styles.page}>
       <div style={styles.container}>
         <Typography.Title level={1} style={styles.heading}>My recipes</Typography.Title>
-        <p style={styles.intro}>Paste a recipe, family cooking notes, or an ingredient list. Let Him Cook creates an editable draft before you save it. Saved recipes stay private until you submit them to the community for review.</p>
+        <p style={styles.intro}>Paste a recipe, a TikTok caption, family cooking notes, or an ingredient list. Let Him Cook creates an editable draft before you save it. Saved recipes stay private until you submit them to the community for review.</p>
 
         <Card style={styles.card}>
-          <label htmlFor="recipe-text" style={styles.fieldLabel}>Recipe text</label>
+          <label htmlFor="tiktok-link" style={styles.fieldLabel}>TikTok link (optional)</label>
+          <Input
+            id="tiktok-link"
+            type="url"
+            value={videoUrl}
+            maxLength={2048}
+            onChange={(event) => setVideoUrl(event.target.value)}
+            placeholder="https://www.tiktok.com/@creator/video/..."
+            allowClear
+          />
+          <p style={styles.importHint}>The link adds the video to your recipe. TikTok does not share the caption, so paste it below, or type what the creator says.</p>
+
+          <div style={styles.recipeText}>
+            <label htmlFor="recipe-text" style={styles.fieldLabel}>Recipe text</label>
+          </div>
           <Input.TextArea
             id="recipe-text"
             value={rawText}
@@ -346,49 +392,62 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
         {draft && (
           <Card title="Review your recipe" extra={<Tag icon={<EditOutlined />}>Editable draft</Tag>} style={styles.card}>
-            <label htmlFor="recipe-title" style={styles.fieldLabel}>Title</label>
-            <Input id="recipe-title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+            <div style={styles.draftOverview}>
+              {sourceUrl && (
+                <div style={styles.draftVideo}>
+                  <TikTokPlayer
+                    key={sourceUrl}
+                    videoUrl={sourceUrl}
+                    title={draft.title}
+                  />
+                </div>
+              )}
+              <div style={styles.draftFields}>
+                <label htmlFor="recipe-title" style={styles.fieldLabel}>Title</label>
+                <Input id="recipe-title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
 
-            <div style={styles.reviewSection}>
-              <label htmlFor="recipe-description" style={styles.fieldLabel}>Description</label>
-              <Input.TextArea id="recipe-description" value={draft.description} autoSize={{ minRows: 2, maxRows: 4 }} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
-            </div>
+                <div style={styles.reviewSection}>
+                  <label htmlFor="recipe-description" style={styles.fieldLabel}>Description</label>
+                  <Input.TextArea id="recipe-description" value={draft.description} autoSize={{ minRows: 2, maxRows: 4 }} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
+                </div>
 
-            <div style={styles.reviewSection}>
-              <label htmlFor="recipe-cuisine" style={styles.fieldLabel}>Cuisine</label>
-              <Select
-                id="recipe-cuisine"
-                value={draft.cuisine}
-                onChange={(cuisine: RecipeCuisine) => setDraft({ ...draft, cuisine })}
-                options={[
-                  { value: 'any', label: 'Any' },
-                  { value: 'filipino', label: 'Filipino' },
-                  { value: 'asian', label: 'Asian' },
-                  { value: 'italian', label: 'Italian' },
-                  { value: 'western', label: 'Western' },
-                  { value: 'other', label: 'Other' },
-                ]}
-                style={{ width: '100%' }}
-              />
-            </div>
+                <div style={styles.reviewSection}>
+                  <label htmlFor="recipe-cuisine" style={styles.fieldLabel}>Cuisine</label>
+                  <Select
+                    id="recipe-cuisine"
+                    value={draft.cuisine}
+                    onChange={(cuisine: RecipeCuisine) => setDraft({ ...draft, cuisine })}
+                    options={[
+                      { value: 'any', label: 'Any' },
+                      { value: 'filipino', label: 'Filipino' },
+                      { value: 'asian', label: 'Asian' },
+                      { value: 'italian', label: 'Italian' },
+                      { value: 'western', label: 'Western' },
+                      { value: 'other', label: 'Other' },
+                    ]}
+                    style={{ width: '100%' }}
+                  />
+                </div>
 
-            <Divider />
-            <Typography.Title level={4}>Ingredients</Typography.Title>
-            {draft.ingredients.map((ingredient, index) => (
-              <div key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
-                <Input aria-label={`Quantity for ingredient ${index + 1}`} value={ingredient.quantity} onChange={(event) => updateIngredient(index, 'quantity', event.target.value)} />
-                <Input aria-label={`Ingredient ${index + 1}`} value={ingredient.name} onChange={(event) => updateIngredient(index, 'name', event.target.value)} />
+                <Divider />
+                <Typography.Title level={4}>Ingredients</Typography.Title>
+                {draft.ingredients.map((ingredient, index) => (
+                  <div key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
+                    <Input aria-label={`Quantity for ingredient ${index + 1}`} value={ingredient.quantity} onChange={(event) => updateIngredient(index, 'quantity', event.target.value)} />
+                    <Input aria-label={`Ingredient ${index + 1}`} value={ingredient.name} onChange={(event) => updateIngredient(index, 'name', event.target.value)} />
+                  </div>
+                ))}
+
+                <Divider />
+                <Typography.Title level={4}>Steps</Typography.Title>
+                {draft.steps.map((step, index) => (
+                  <div key={index} style={styles.stepRow}>
+                    <span style={styles.stepNumber}>{index + 1}</span>
+                    <Input.TextArea aria-label={`Step ${index + 1}`} value={step} autoSize={{ minRows: 1, maxRows: 4 }} onChange={(event) => updateStep(index, event.target.value)} />
+                  </div>
+                ))}
               </div>
-            ))}
-
-            <Divider />
-            <Typography.Title level={4}>Steps</Typography.Title>
-            {draft.steps.map((step, index) => (
-              <div key={index} style={styles.stepRow}>
-                <span style={styles.stepNumber}>{index + 1}</span>
-                <Input.TextArea aria-label={`Step ${index + 1}`} value={step} autoSize={{ minRows: 1, maxRows: 4 }} onChange={(event) => updateStep(index, event.target.value)} />
-              </div>
-            ))}
+            </div>
 
             <Divider />
             <Space wrap>
@@ -424,15 +483,23 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                         key="submit"
                         title={currentUser?.emailVerified ? '' : 'Confirm your email first to submit recipes.'}
                       >
-                        <Button
-                          size="small"
-                          icon={<SendOutlined />}
-                          disabled={!currentUser?.emailVerified}
-                          loading={busyRecipeId === recipe.recipeId}
-                          onClick={() => void submitForReview(recipe)}
+                        <Popconfirm
+                          title="Can you share this recipe?"
+                          description="Submit it only if the TikTok recipe is yours or you have the creator's permission."
+                          okText="Yes, submit"
+                          disabled={!recipe.sourceUrl || !currentUser?.emailVerified}
+                          onConfirm={() => submitForReview(recipe)}
                         >
-                          Submit for review
-                        </Button>
+                          <Button
+                            size="small"
+                            icon={<SendOutlined />}
+                            disabled={!currentUser?.emailVerified}
+                            loading={busyRecipeId === recipe.recipeId}
+                            onClick={recipe.sourceUrl ? undefined : () => void submitForReview(recipe)}
+                          >
+                            Submit for review
+                          </Button>
+                        </Popconfirm>
                       </Tooltip>
                     ),
                     <Popconfirm

@@ -5,6 +5,8 @@ import { getTheMealDbRecipeById, searchTheMealDbRecipes, searchTheMealDbRecipesB
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
+import { keepStatedIngredientDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
+import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
 
 // File Helpers
 const getRecipesForPlan = async (plan: CookingPlan) => {
@@ -116,23 +118,28 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     response.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Recipe text must be between 20 and 4,000 characters.',
+        message: parsedRequest.error.flatten().fieldErrors.videoUrl?.[0] ?? 'Recipe text must be between 20 and 4,000 characters.',
         details: parsedRequest.error.flatten(),
       },
     });
     return;
   }
 
-  const { rawText } = parsedRequest.data;
+  const { rawText, videoUrl } = parsedRequest.data;
+
+  let sourceUrl: string | null = null;
 
   try {
+    if (videoUrl) sourceUrl = await resolveTikTokUrl(videoUrl);
+
     const locallyParsedDraft = parseStructuredRecipeDraft(rawText);
     const importedDraft = locallyParsedDraft ? null : await extractRecipeDraft(rawText);
-    const draft = locallyParsedDraft ?? importedDraft!.draft;
+    const draft = locallyParsedDraft ?? keepStatedIngredientDetails(importedDraft!.draft, rawText);
 
     response.status(200).json({
       data: {
         draft,
+        sourceUrl,
         importWarning: importedDraft?.mayBeIncomplete
           ? 'Some details may be missing because the recipe importer reached its response limit. Review the ingredients and steps before saving.'
           : undefined,

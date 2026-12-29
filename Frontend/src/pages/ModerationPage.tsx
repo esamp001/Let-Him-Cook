@@ -3,6 +3,7 @@ import { BookOutlined, FlagOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Empty, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { SignInPrompt } from '../components/SignInPrompt';
+import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { culinaryPalette } from '../theme/themeConfig';
 import type { CommunityRecipeStatus, ModerationAction, ReportReason, ReportStatus } from '../types/community';
@@ -280,6 +281,19 @@ const ModerationPage = () => {
           <p style={styles.meta}>
             By {recipe.authorName ?? 'a deleted account'} · {recipe.cuisine ?? 'No cuisine'} · {recipe.helpfulCount} helpful, {recipe.notHelpfulCount} not helpful
           </p>
+          {recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) && (
+            <p style={styles.meta}>
+              From TikTok:{' '}
+              <Typography.Link
+                href={recipe.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View on TikTok
+              </Typography.Link>
+              {' '}· Authors must confirm permission before submitting
+            </p>
+          )}
           {recipe.description && <Typography.Paragraph>{recipe.description}</Typography.Paragraph>}
           <Collapse
             size="small"

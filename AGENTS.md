@@ -325,6 +325,7 @@ Let Him Cook grows its Filipino recipe coverage through community contributions.
 - A contributor may keep a recipe `private`, submit it as `pending_review`, or—after approval—have it become `published`.
 - Published community recipes may appear in the Community recipe catalog and in personalized recipe results when they meet the user's hard filters.
 - Moderators may move a published recipe to `needs_review`, `unpublished`, or `rejected`. Do not permanently remove recipes solely from negative reactions.
+- TikTok recipes use the pasted text and an optional link (`resolveTikTokUrl`). Never download TikTok videos or scrape captions. The submit endpoint requires `hasPermission: true` for a recipe with a source link.
 - Preserve source URLs and attribution when a submission is imported from an external source. Do not publish copied content without appropriate permission.
 
 ### Authentication and Authorization Prerequisites

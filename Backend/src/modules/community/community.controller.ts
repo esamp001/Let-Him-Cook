@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { canSubmitForReview, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
 import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, findRecipeRow, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, submitRecipeForReview } from './community.repository.js';
-import { createCommunityRecipeSchema, recipeIdParamsSchema, recipeReactionRequestSchema, recipeReportRequestSchema } from './community.schemas.js';
+import { createCommunityRecipeSchema, recipeIdParamsSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
 
@@ -57,7 +57,7 @@ export const createMyRecipe: RequestHandler = async (request, response, next) =>
     response.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Add a title, at least one ingredient, and one cooking step.',
+        message: parsedRequest.error.flatten().fieldErrors.sourceUrl?.[0] ?? 'Add a title, at least one ingredient, and one cooking step.',
         details: parsedRequest.error.flatten(),
       },
     });
@@ -124,7 +124,21 @@ export const submitMyRecipe: RequestHandler = async (request, response, next) =>
     return;
   }
 
+  const parsedRequest = submitRecipeRequestSchema.safeParse(request.body);
+
+  if (!parsedRequest.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'The submission is not valid.',
+        details: parsedRequest.error.flatten(),
+      },
+    });
+    return;
+  }
+
   const { recipeId } = parsedParams.data;
+  const { hasPermission } = parsedRequest.data;
 
   try {
     const recipe = await findRecipeRow(recipeId);
@@ -144,7 +158,17 @@ export const submitMyRecipe: RequestHandler = async (request, response, next) =>
       return;
     }
 
-    await submitRecipeForReview(recipeId);
+    if (recipe.source_url && !hasPermission) {
+      response.status(400).json({
+        error: {
+          code: 'PERMISSION_REQUIRED',
+          message: 'Confirm that this recipe is yours or that you have permission to share it.',
+        },
+      });
+      return;
+    }
+
+    await submitRecipeForReview(recipeId, recipe.source_url ? 'Submitted by the author, who confirmed permission to share the linked recipe.' : 'Submitted by the author.');
 
     response.status(200).json({ data: { status: 'pending_review' } });
   } catch (error) {

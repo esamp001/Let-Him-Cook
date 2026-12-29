@@ -71,6 +71,7 @@ Page titles are not consistent yet; see section 8.
 ### Icons
 
 - Use `@ant-design/icons`, outlined by default. A filled icon means "on", such as a saved heart or a chosen reaction.
+- The app icon is the chef hat: `ChefHatIcon` in the interface and `Frontend/public/favicon.svg` in the browser tab. Change both together.
 - The heart means "save this recipe". Use it only on save buttons and the Saved tab.
 - An icon-only button needs an `aria-label`.
 

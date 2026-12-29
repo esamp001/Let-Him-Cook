@@ -1,5 +1,5 @@
 import type { Recipe } from './Recipe';
 
 export interface MyRecipesPageProps {
-  onSelectRecipe: (recipe: Recipe, recipes: Recipe[]) => void;
+  onSelectRecipe: (recipe: Recipe) => void;
 }

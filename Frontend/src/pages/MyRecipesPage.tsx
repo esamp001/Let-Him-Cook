@@ -1,11 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CheckOutlined, DeleteOutlined, EditOutlined, HeartFilled, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
+import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Divider, Input, List, Popconfirm, Select, Space, Tag, Tooltip, Typography } from 'antd';
 import { SignInPrompt } from '../components/SignInPrompt';
 import { toast } from '../components/Toast';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { useFavorites } from '../hooks/useFavorites';
 import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeCuisine } from '../types/recipe';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
@@ -127,7 +126,6 @@ const submittableStatuses: readonly CommunityRecipeStatus[] = ['private', 'rejec
 
 const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
-  const { favorites, toggleFavorite } = useFavorites();
   const [rawText, setRawText] = useState('');
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
@@ -136,7 +134,6 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const [busyRecipeId, setBusyRecipeId] = useState<string | null>(null);
   const userId = currentUser?.id;
   const myUiRecipes: Recipe[] = myRecipes.map((recipe) => ({ ...toBrowseUiRecipe(recipe), imageUrl: recipe.imageUrl ?? generatedRecipeImage }));
-  const savedRecipes = favorites.map((favorite) => favorite.recipe);
 
   useEffect(() => {
     if (!userId) {
@@ -316,7 +313,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     return (
       <SignInPrompt
         title="Sign in to see your recipes"
-        description="Save your own recipes privately, submit them to the community, and keep the recipes you love."
+        description="Save your own recipes privately and submit them to the community."
       />
     );
   }
@@ -459,7 +456,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                   <List.Item.Meta
                     title={(
                       <Space wrap>
-                        <Typography.Link onClick={() => onSelectRecipe(myUiRecipes[index], myUiRecipes)}>{recipe.title}</Typography.Link>
+                        <Typography.Link onClick={() => onSelectRecipe(myUiRecipes[index])}>{recipe.title}</Typography.Link>
                         <Tag color={recipeStatusDetails[recipe.status].color}>{recipeStatusDetails[recipe.status].label}</Tag>
                       </Space>
                     )}
@@ -469,39 +466,6 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                         <p style={styles.statusNote}>{recipeStatusDetails[recipe.status].note}</p>
                       </>
                     )}
-                  />
-                </List.Item>
-              )}
-            />
-          )}
-        </Card>
-
-        <Card style={styles.card}>
-          <div style={styles.savedHeader}>
-            <Typography.Title level={3} style={{ margin: 0 }}>Saved recipes</Typography.Title>
-            <Tag icon={<HeartFilled />}>{favorites.length}</Tag>
-          </div>
-          {favorites.length === 0 ? (
-            <Typography.Text type="secondary">Tap the heart on any recipe to save it here.</Typography.Text>
-          ) : (
-            <List
-              dataSource={favorites}
-              renderItem={(favorite) => (
-                <List.Item
-                  actions={[
-                    <Button
-                      key="unsave"
-                      size="small"
-                      type="text"
-                      onClick={() => void toggleFavorite(favorite.recipe)}
-                    >
-                      Remove
-                    </Button>,
-                  ]}
-                >
-                  <List.Item.Meta
-                    title={<Typography.Link onClick={() => onSelectRecipe(favorite.recipe, savedRecipes)}>{favorite.recipe.title}</Typography.Link>}
-                    description={`${favorite.recipe.ingredients.length} ingredients · ${favorite.recipe.steps.length} steps`}
                   />
                 </List.Item>
               )}

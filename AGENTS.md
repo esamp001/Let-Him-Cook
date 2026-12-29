@@ -354,6 +354,7 @@ For the MVP, use ingredient matching as the primary sort. Authenticated reaction
 ### Suggested Future UI
 
 - Keep the `For you` tab for current chat results filtered by the user's available ingredients and preferences.
+- The `Saved` tab (`/Recipes?tab=saved`) shows recipes the user saved with the heart. My recipes holds only recipes the user wrote.
 - Add a `Community` tab for published recipes that supports browsing by cuisine, ingredient, popularity, and newest publication.
 - Place `Add recipe` within a user-owned recipe area, not on the chat-results surface.
 

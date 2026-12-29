@@ -3,6 +3,7 @@ import { message } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { buildLoginPath } from '../front-end-helpers/auth-redirect.helpers';
+import { isSameRecipeId } from '../front-end-helpers/favorites.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { ProviderProps } from '../types/interfaces/ProviderProps';
@@ -41,7 +42,7 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
     void loadFavorites();
   }, [userId]);
 
-  const isFavorite = useCallback((recipeId: string) => favorites.some((favorite) => favorite.recipeKey === recipeId), [favorites]);
+  const isFavorite = useCallback((recipeId: string) => favorites.some((favorite) => isSameRecipeId(favorite.recipeKey, recipeId)), [favorites]);
 
   const toggleFavorite = useCallback(async (recipe: Recipe) => {
     if (!userId) {
@@ -50,11 +51,11 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
       return;
     }
 
-    const wasFavorite = favorites.some((favorite) => favorite.recipeKey === recipe.id);
+    const savedFavorite = favorites.find((favorite) => isSameRecipeId(favorite.recipeKey, recipe.id));
 
     try {
-      const apiResponse = wasFavorite
-        ? await fetch(`/api/v1/favorites/${encodeURIComponent(recipe.id)}`, { method: 'DELETE' })
+      const apiResponse = savedFavorite
+        ? await fetch(`/api/v1/favorites/${encodeURIComponent(savedFavorite.recipeKey)}`, { method: 'DELETE' })
         : await fetch('/api/v1/favorites', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -66,10 +67,10 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
         throw new Error(response.error?.message ?? 'Unable to update your saved recipes.');
       }
 
-      setFavorites((previousFavorites) => wasFavorite
-        ? previousFavorites.filter((favorite) => favorite.recipeKey !== recipe.id)
+      setFavorites((previousFavorites) => savedFavorite
+        ? previousFavorites.filter((favorite) => favorite.recipeKey !== savedFavorite.recipeKey)
         : [{ recipeKey: recipe.id, recipe, savedAt: new Date().toISOString() }, ...previousFavorites]);
-      message.success(wasFavorite ? 'Removed from your saved recipes.' : 'Saved to your recipes.');
+      message.success(savedFavorite ? 'Removed from your saved recipes.' : 'Saved. Find it in the Saved tab on Recipes.');
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Unable to update your saved recipes.');
     }

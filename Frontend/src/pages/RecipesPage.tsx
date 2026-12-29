@@ -1,9 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { PlusOutlined } from '@ant-design/icons';
+import { HeartOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Input, Pagination, Select, Skeleton, Tabs } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/RecipeCard';
+import { SignInPrompt } from '../components/SignInPrompt';
 import RecipeDetailPage from './RecipeDetailPage';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useFavorites } from '../hooks/useFavorites';
 import type { BrowseRecipesResponse } from '../types/interfaces/BrowseRecipesResponse';
 import type { Recipe } from '../types/interfaces/Recipe';
 import type { RecipesPageProps } from '../types/interfaces/RecipesPageProps';
@@ -125,7 +129,12 @@ const RecipesPage = ({
   onAddToShoppingList,
   onContributeRecipe,
 }: RecipesPageProps) => {
-  const [activeTab, setActiveTab] = useState('for-you');
+  const { currentUser, isLoadingUser } = useCurrentUser();
+  const { favorites } = useFavorites();
+  // The open tab lives in the URL so signing in from the Saved tab returns to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab = requestedTab === 'explore' || requestedTab === 'saved' ? requestedTab : 'for-you';
   const [browsePage, setBrowsePage] = useState(1);
   const [browseSearchInput, setBrowseSearchInput] = useState('');
   const [browseSearch, setBrowseSearch] = useState('');
@@ -313,18 +322,54 @@ const RecipesPage = ({
     </>
   );
 
+  const savedContent = !isLoadingUser && !currentUser ? (
+    <SignInPrompt
+      title="Sign in to see your saved recipes"
+      description="Tap the heart on any recipe to keep it in your account."
+    />
+  ) : (
+    <>
+      <div style={styles.resultsHeader}>
+        <h1 style={styles.resultsTitle}>Saved recipes</h1>
+        <span style={styles.resultsCount}>{`${favorites.length} ${favorites.length === 1 ? 'recipe' : 'recipes'}`}</span>
+      </div>
+
+      {favorites.length > 0 ? (
+        <div style={styles.resultsGrid}>
+          {favorites.map((favorite) => (
+            <RecipeCard
+              key={favorite.recipeKey}
+              recipe={favorite.recipe}
+              onSelect={onSelectRecipe}
+            />
+          ))}
+        </div>
+      ) : (
+        <div style={styles.emptyState}>
+          <p style={styles.emptyText}>Tap the heart on any recipe to save it here.</p>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div style={styles.wrapper}>
       <div style={styles.container}>
         <Tabs
           activeKey={activeTab}
-          onChange={setActiveTab}
+          onChange={(tab) => setSearchParams(tab === 'for-you' ? {} : { tab }, { replace: true })}
           items={[
             { key: 'for-you', label: 'For you', children: forYouContent },
             {
               key: 'explore',
               label: 'Explore recipes',
               children: exploreContent,
+            },
+            {
+              key: 'saved',
+              label: favorites.length > 0 ? `Saved (${favorites.length})` : 'Saved',
+              icon: <HeartOutlined />,
+              children: savedContent,
             },
           ]}
         />

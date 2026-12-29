@@ -285,12 +285,16 @@ function App() {
     setAiPreferences(conversation.plan.preferences);
   };
 
-  const handleSelectPersonalRecipe = (recipe: Recipe, recipes: Recipe[]) => {
-    setAiRecipes(recipes);
-    setAiPreferences(['My recipes']);
+  const handleSelectPersonalRecipe = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
-    navigate('/Recipes');
+    navigate('/Recipes', { state: { fromMyRecipes: true } });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Closing a recipe opened from My recipes returns there instead of showing the For you tab.
+  const handleRecipesPageSelection = (recipe: Recipe | null) => {
+    setSelectedRecipe(recipe);
+    if (!recipe && location.state?.fromMyRecipes) navigate('/My-Recipes');
   };
 
   const handleContributeRecipe = () => {
@@ -392,7 +396,7 @@ function App() {
                 isLoading={isAiSearchLoading}
                 error={aiSearchError}
                 selectedRecipe={selectedRecipe}
-                onSelectRecipe={setSelectedRecipe}
+                onSelectRecipe={handleRecipesPageSelection}
                 onAddToShoppingList={handleAddToShoppingList}
                 onContributeRecipe={handleContributeRecipe}
               />

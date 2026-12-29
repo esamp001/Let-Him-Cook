@@ -1,7 +1,6 @@
-import type { AiConversationDecision, AiInitialChatModelResponse, CookingPlan, RecipeDraft } from '../modules/ai/ai.types.js';
+import type { CookingPlan, RecipeDraft } from '../modules/ai/ai.types.js';
 import type { ExternalRecipe } from '../modules/recipes/interfaces/ExternalRecipe.js';
 
-const proteinPattern = /\b(beef|chicken|pork|lamb|goat|veal|turkey|duck|shrimp|prawn|fish|salmon|tuna|seafood|egg|eggs|tofu|tempeh|beans|lentils|chickpeas)\b/i;
 const draftCuisineValues = ['any', 'filipino', 'asian', 'italian', 'western', 'other'] as const;
 
 /**
@@ -11,22 +10,6 @@ const draftCuisineValues = ['any', 'filipino', 'asian', 'italian', 'western', 'o
  * Description: Makes ingredient comparisons case- and whitespace-insensitive.
  */
 export const normalizeIngredient = (ingredient: string) => ingredient.trim().toLowerCase();
-
-/**
- * Name: planHasProtein.
- * Returns: True when the plan contains a protein ingredient.
- * Parameters: cooking plan to inspect.
- * Description: Prevents follow-up questions from asking for an already supplied protein.
- */
-const planHasProtein = (plan: CookingPlan) => plan.ingredients.some((ingredient) => proteinPattern.test(ingredient));
-
-/**
- * Name: asksForProtein.
- * Returns: True when a question or its options ask about protein.
- * Parameters: follow-up question and selectable options.
- * Description: Detects redundant protein questions from AI responses.
- */
-const asksForProtein = (question: string | null, options: string[]) => proteinPattern.test([question, ...options].filter(Boolean).join(' ')) || /\bprotein\b/i.test(question ?? '');
 
 /**
  * Name: getDraftCuisine.
@@ -110,58 +93,17 @@ export const parseStructuredRecipeDraft = (rawText: string): RecipeDraft | null 
 };
 
 /**
- * Name: isValidConversationDecision.
- * Returns: True when the AI decision obeys the conversation rules.
- * Parameters: AI decision and current cooking plan.
- * Description: Rejects incomplete follow-ups and redundant protein questions.
+ * Name: hasNewPlanDetails.
+ * Returns: True when the next plan has an ingredient, preference, or cuisine that the previous plan did not.
+ * Parameters: plan before the latest message and plan after it.
+ * Description: Decides when to offer a recipe search, so small talk does not repeat the offer.
  */
-export const isValidConversationDecision = (decision: AiConversationDecision, plan: CookingPlan) => {
-  if (plan.questionCount >= 5 && decision.action !== 'generate_recipe') return false;
-  if (decision.action === 'ask_follow_up') {
-    return Boolean(decision.followUpQuestion)
-      && decision.followUpOptions.length >= 2
-      && !(planHasProtein(plan) && asksForProtein(decision.followUpQuestion, decision.followUpOptions));
-  }
+export const hasNewPlanDetails = (previousPlan: CookingPlan, nextPlan: CookingPlan) => {
+  const previousDetails = new Set([...previousPlan.ingredients, ...previousPlan.preferences].map(normalizeIngredient));
 
-  return decision.followUpQuestion === null && decision.followUpOptions.length === 0;
+  return previousPlan.cuisine !== nextPlan.cuisine
+    || [...nextPlan.ingredients, ...nextPlan.preferences].some((detail) => !previousDetails.has(normalizeIngredient(detail)));
 };
-
-/**
- * Name: isValidInitialChatTurn.
- * Returns: True when the first AI chat response follows expected rules.
- * Parameters: generated first turn and original user message.
- * Description: Validates intent, plan data, and follow-up requirements.
- */
-export const isValidInitialChatTurn = (generated: AiInitialChatModelResponse, message: string) => {
-  if (generated.suggestion.trim().toLowerCase() === message.trim().toLowerCase()) return false;
-
-  const generatedPlan = { ...generated.plan, questionCount: 0 };
-
-  if (generated.userIntent === 'answer_only') {
-    return generated.followUpQuestion === null && generated.followUpOptions.length === 0;
-  }
-
-  if (generated.userIntent === 'find_recipes_now') {
-    return generatedPlan.ingredients.length > 0
-      && generated.followUpQuestion === null
-      && generated.followUpOptions.length === 0;
-  }
-
-  return generatedPlan.ingredients.length === 0
-    && Boolean(generated.followUpQuestion)
-    && generated.followUpOptions.length >= 2
-    && !(planHasProtein(generatedPlan) && asksForProtein(generated.followUpQuestion, generated.followUpOptions));
-};
-
-/**
- * Name: formatConversationReply.
- * Returns: A display-ready conversation reply.
- * Parameters: suggestion text and optional follow-up question.
- * Description: Combines reply content with spacing only when a distinct question exists, so repeated model text appears once.
- */
-export const formatConversationReply = (suggestion: string, followUpQuestion: string | null) => (
-  followUpQuestion && followUpQuestion.trim().toLowerCase() !== suggestion.trim().toLowerCase() ? `${suggestion}\n\n${followUpQuestion}` : followUpQuestion ?? suggestion
-);
 
 /**
  * Name: formatExternalRecipeExplanation.

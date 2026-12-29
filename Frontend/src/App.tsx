@@ -44,7 +44,6 @@ const emptyCookingPlan: CookingPlan = {
   ingredients: [],
   cuisine: 'any',
   preferences: [],
-  questionCount: 0,
 };
 
 const mapAiRecipe = (recipe: AiRecipe): Recipe => {
@@ -182,13 +181,16 @@ function App() {
     return conversation.id;
   };
 
-  const sendChatMessage = async (message: string, planForRequest = cookingPlan, conversationId = activeConversationId, fallbackChoice?: FallbackChoice) => {
+  const sendChatMessage = async (message: string, planForRequest = cookingPlan, conversationId = activeConversationId, fallbackChoice?: FallbackChoice, findRecipes = false) => {
     if (!conversationId) {
       createConversation(message, planForRequest);
     }
 
-    // A new search starts a new conversation, so recipes from the previous one are not "shown" anymore.
-    const shownRecipeIds = conversationId !== activeConversationId ? [] : [...chatMessages].reverse().find((chatMessage) => chatMessage.recipes?.length)?.recipes?.slice(0, 10).map((recipe) => recipe.id) ?? [];
+    // A new search starts a new conversation, so messages and recipes from the previous one do not apply anymore.
+    const previousMessages = conversationId !== activeConversationId ? [] : chatMessages;
+    const history = previousMessages.slice(-6).map(({ role, content }) => ({ role, content }));
+    // The chat shows five recipe cards, so only those are sent as context for questions about them.
+    const shownRecipeIds = [...previousMessages].reverse().find((chatMessage) => chatMessage.recipes?.length)?.recipes?.slice(0, 5).map((recipe) => recipe.id) ?? [];
 
     setChatMessages((previous) => [...previous, { id: crypto.randomUUID(), role: 'user', content: message }]);
     setIsChatLoading(true);
@@ -198,7 +200,7 @@ function App() {
       const apiResponse = await fetch('/api/v1/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, plan: planForRequest, fallbackChoice, shownRecipeIds }),
+        body: JSON.stringify({ message, plan: planForRequest, history, fallbackChoice, findRecipes, shownRecipeIds }),
       });
 
       const response = await apiResponse.json() as AiChatResponse;
@@ -218,6 +220,7 @@ function App() {
           content: chatData.reply,
           followUpOptions: chatData.followUpOptions,
           fallbackOptions: chatData.fallbackOptions,
+          offerRecipeSearch: chatData.offerRecipeSearch,
           recipes: chatRecipes,
         },
       ]);
@@ -248,7 +251,7 @@ function App() {
     setCookingPlan(firstPlan);
     navigate('/Chat');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    void sendChatMessage(query, firstPlan, conversationId);
+    void sendChatMessage(query, firstPlan, conversationId, undefined, true);
   };
 
   const handleStartNewConversation = () => {
@@ -266,6 +269,10 @@ function App() {
     }
 
     void sendChatMessage(option.label, cookingPlan, activeConversationId, option.id);
+  };
+
+  const handleFindRecipes = () => {
+    void sendChatMessage('Find recipes', cookingPlan, activeConversationId, undefined, true);
   };
 
   const handleSelectConversation = (conversation: CookingConversation) => {
@@ -363,6 +370,7 @@ function App() {
                 isLoading={isChatLoading}
                 error={chatError}
                 onSendMessage={sendChatMessage}
+                onFindRecipes={handleFindRecipes}
                 onStartOver={handleStartNewConversation}
                 onSelectRecipe={handleSelectRecipe}
                 onViewAllRecipes={handleViewConversationRecipes}

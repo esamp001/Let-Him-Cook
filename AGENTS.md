@@ -267,7 +267,9 @@ Do not create a service layer. Keep the architecture simple and avoid unnecessar
 - For simple AI endpoints, a controller may call the AI module directly.
 - Handle multi-step workflows (such as interpreting user intent, retrieving recipes, ranking results, and generating recommendations) within the AI module without introducing a service layer.
 - Use structured data and application logic for recipe matching, ingredient comparisons, and shopping-list calculations. Do not rely on AI-generated guesses for exact database facts or calculations.
-- Conversational cooking plans use `POST /api/v1/ai/chat`. The client sends the current structured plan and latest message. When a user supplies available ingredients and asks what they can cook, extract the intent once and search recipes immediately without a follow-up question. Ask one to five follow-up questions only when the request is genuinely incomplete.
+- Conversational cooking plans use `POST /api/v1/ai/chat`. The client sends the current structured plan, the last six messages, and the latest message. One AI call (`generateChatTurn`) returns a natural reply, the updated plan, and the intent (`chat` or `find_recipes`).
+- Search recipes only when the user asks for them. When a user supplies available ingredients and asks what they can cook, search immediately without a follow-up question. When a user only names ingredients in chat, reply and return `offerRecipeSearch` so the page shows a `Find recipes` button.
+- The `Find recipes` button and the Home page search send `findRecipes: true`, which searches as soon as the plan has ingredients instead of relying on the AI to detect the intent.
 - Keep a conversation plan separate from display messages. For the MVP it may live in frontend state; persist it with a conversation ID only when saved or resumable conversations are needed.
 
 ### Project Structure

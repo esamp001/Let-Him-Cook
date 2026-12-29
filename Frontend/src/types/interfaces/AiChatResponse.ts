@@ -5,10 +5,11 @@ import type { FallbackOption } from './FallbackOption';
 export interface AiChatResponse {
   data?: {
     reply: string;
-    action: 'ask_follow_up' | 'choose_fallback' | 'generate_recipe' | 'answer';
+    action: 'choose_fallback' | 'generate_recipe' | 'answer';
     plan: CookingPlan;
     followUpOptions: string[];
     fallbackOptions: FallbackOption[];
+    offerRecipeSearch: boolean;
     recipes: AiRecipe[];
   };
   error?: { message?: string };

@@ -8,6 +8,7 @@ export interface CookingChatPageProps {
   isLoading: boolean;
   error: string | null;
   onSendMessage: (message: string) => void;
+  onFindRecipes: () => void;
   onStartOver: () => void;
   onSelectRecipe: (recipe: Recipe) => void;
   onViewAllRecipes: (recipes: Recipe[]) => void;

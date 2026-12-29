@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, MessageOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, MessageOutlined, PlusOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Input, Spin } from 'antd';
 import { ChefHatIcon } from '../components/ChefHatIcon';
 import { RecipeCard } from '../components/RecipeCard';
@@ -199,6 +199,10 @@ const styles: Record<string, CSSProperties> = {
     width: '100%',
     marginTop: 10
   },
+  findRecipesButton: {
+    display: 'flex',
+    marginTop: 12
+  },
   fallbackChoices: {
     width: 'min(100%, 620px)',
     marginTop: 12,
@@ -269,7 +273,7 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onStartOver, onSelectRecipe, onViewAllRecipes, onSelectFallback, conversations, activeConversationId, onSelectConversation }: CookingChatPageProps) => {
+const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindRecipes, onStartOver, onSelectRecipe, onViewAllRecipes, onSelectFallback, conversations, activeConversationId, onSelectConversation }: CookingChatPageProps) => {
   const [message, setMessage] = useState('');
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string[]>>({});
 
@@ -330,12 +334,13 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onStartOve
           <div style={styles.conversation}>
             <div style={styles.chat} aria-live="polite">
               {messages.length === 0 && (
-                <p style={styles.empty}>Tell me what you feel like cooking or which ingredients you have. I&apos;ll ask a few questions, then suggest one recipe.</p>
+                <p style={styles.empty}>Ask me anything about cooking, or tell me which ingredients you have. I&apos;ll find recipes whenever you ask.</p>
               )}
 
               {messages.map((chatMessage, messageIndex) => {
                 const isUser = chatMessage.role === 'user';
                 const canAnswerFollowUp = !isUser && messageIndex === messages.length - 1 && Boolean(chatMessage.followUpOptions?.length);
+                const canFindRecipes = !isUser && messageIndex === messages.length - 1 && Boolean(chatMessage.offerRecipeSearch);
                 const canChooseFallback = !isUser && messageIndex === messages.length - 1 && Boolean(chatMessage.fallbackOptions?.length);
                 const selectedForMessage = selectedOptions[chatMessage.id] ?? [];
 
@@ -374,6 +379,17 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onStartOve
                               Continue with my choices
                             </Button>
                           </div>
+                        )}
+                        {canFindRecipes && (
+                          <Button
+                            type="primary"
+                            icon={<SearchOutlined />}
+                            disabled={isLoading}
+                            onClick={onFindRecipes}
+                            style={styles.findRecipesButton}
+                          >
+                            Find recipes
+                          </Button>
                         )}
                         {canChooseFallback && (
                           <div style={styles.fallbackChoices}>
@@ -423,7 +439,7 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onStartOve
               <Input
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Reply with your preference..."
+                placeholder="Ask a cooking question or tell me what you have..."
                 disabled={isLoading}
                 style={styles.input}
               />

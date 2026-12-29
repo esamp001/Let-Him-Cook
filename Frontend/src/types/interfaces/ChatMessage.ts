@@ -7,5 +7,6 @@ export interface ChatMessage {
   content: string;
   followUpOptions?: string[];
   fallbackOptions?: FallbackOption[];
+  offerRecipeSearch?: boolean;
   recipes?: Recipe[];
 }

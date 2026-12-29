@@ -3,249 +3,170 @@ import test from 'node:test';
 import type { NextFunction, Request, Response } from 'express';
 import { continueCookingConversation } from '../src/modules/ai/ai.controller.js';
 
-test('a source miss offers the personal recipe creation path without generating an AI recipe', async () => {
-  const originalFetch = globalThis.fetch;
-  let ollamaRequestCount = 0;
-  let responseBody: unknown;
-  let responseStatus = 0;
-  let nextError: unknown;
+const tofuPlan = { ingredients: ['tofu'], cuisine: 'any', preferences: [] };
+const tofuMeal = { idMeal: '52814', strMeal: 'Ma Po Tofu', strArea: 'Chinese', strCategory: 'Beef', strInstructions: 'Cook the tofu.', strIngredient1: 'Tofu', strMeasure1: '450g' };
 
-  globalThis.fetch = async (input) => {
+// Runs the chat controller with queued Ollama responses and a fixed TheMealDB result.
+const runChat = async (body: unknown, ollamaResponses: unknown[], meals: unknown[] | null = null) => {
+  const originalFetch = globalThis.fetch;
+  const prompts: string[] = [];
+  const mealDbPaths: string[] = [];
+  const result: { status: number; body: any; error: unknown } = { status: 0, body: undefined, error: undefined };
+
+  globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
 
     if (url.pathname === '/api/generate') {
-      ollamaRequestCount += 1;
-      const generatedResponse = ollamaRequestCount === 1
-        ? {
-          userIntent: 'find_recipes_now',
-          suggestion: 'I will look for recipes using pata.',
-          followUpQuestion: null,
-          followUpOptions: [],
-          plan: { ingredients: ['pata'], cuisine: 'any', preferences: [] },
-        }
-        : { ingredients: ['pork hock'] };
-      return new Response(JSON.stringify({
-        response: JSON.stringify(generatedResponse),
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      prompts.push(JSON.parse(String(init?.body)).prompt);
+      return new Response(JSON.stringify({ response: JSON.stringify(ollamaResponses[prompts.length - 1]) }), { status: 200 });
     }
 
-    return new Response(JSON.stringify({ meals: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    mealDbPaths.push(`${url.pathname}${url.search}`);
+    return new Response(JSON.stringify({ meals }), { status: 200 });
   };
 
-  const request = { body: { message: 'I only have pata. What can I make?' } } as Request;
   const expressResponse = {
     status: (status: number) => {
-      responseStatus = status;
+      result.status = status;
       return expressResponse;
     },
-    json: (body: unknown) => {
-      responseBody = body;
+    json: (responseBody: unknown) => {
+      result.body = responseBody;
       return expressResponse;
     },
   } as unknown as Response;
   const next: NextFunction = (error?: unknown) => {
-    nextError = error;
+    result.error = error;
   };
 
   try {
-    await continueCookingConversation(request, expressResponse, next);
-
-    assert.equal(nextError, undefined);
-    assert.equal(responseStatus, 200);
-    assert.equal(ollamaRequestCount, 2);
-    assert.deepEqual(responseBody, {
-      data: {
-        reply: "I couldn't find source recipes that match your current ingredients. You can create your own version and save it to My recipes.",
-        action: 'choose_fallback',
-        plan: { ingredients: ['pork hock'], cuisine: 'any', preferences: [], questionCount: 0 },
-        followUpOptions: [],
-        fallbackOptions: [{ id: 'add_recipe', label: 'Create your own version' }],
-        recipes: [],
-      },
-    });
+    await continueCookingConversation({ body } as Request, expressResponse, next);
+    assert.equal(result.error, undefined);
+    return { ...result, prompts, mealDbPaths };
   } finally {
     globalThis.fetch = originalFetch;
   }
+};
+
+test('a greeting gets a chat reply without repeating the previous recipe search', async () => {
+  const { status, body, prompts, mealDbPaths } = await runChat(
+    { message: 'Hi', plan: tofuPlan, history: [{ role: 'user', content: 'What can I cook with tofu?' }] },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan: tofuPlan, reply: 'Hi there! How is the cooking going?', followUpOptions: [] }],
+  );
+
+  assert.equal(status, 200);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /What can I cook with tofu\?/);
+  assert.deepEqual(mealDbPaths, []);
+  assert.deepEqual(body, {
+    data: { reply: 'Hi there! How is the cooking going?', action: 'answer', plan: tofuPlan, followUpOptions: [], fallbackOptions: [], offerRecipeSearch: false, recipes: [] },
+  });
+});
+
+test('naming ingredients offers a recipe search instead of running one', async () => {
+  const plan = { ingredients: ['eggs', 'garlic'], cuisine: 'any', preferences: [] };
+  const { body, mealDbPaths } = await runChat(
+    { message: 'I have eggs and garlic' },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan, reply: 'Those go well together!', followUpOptions: [] }],
+  );
+
+  assert.equal(body.data.offerRecipeSearch, true);
+  assert.deepEqual(body.data.plan, plan);
+  assert.deepEqual(body.data.recipes, []);
+  assert.deepEqual(mealDbPaths, []);
+});
+
+test('asking for recipes searches the source', async () => {
+  const { body } = await runChat(
+    { message: 'What can I cook with tofu?' },
+    [{ messageInEnglish: 'Test message.', intent: 'find_recipes', plan: tofuPlan, reply: 'Sure!', followUpOptions: [] }, { ingredients: ['tofu'] }, { recipeIds: ['52814'] }],
+    [tofuMeal],
+  );
+
+  assert.equal(body.data.action, 'generate_recipe');
+  assert.equal(body.data.recipes[0].title, 'Ma Po Tofu');
+});
+
+test('the Find recipes button searches the plan without an AI chat turn', async () => {
+  const { body, prompts } = await runChat(
+    { message: 'Find recipes', plan: tofuPlan, findRecipes: true },
+    [{ ingredients: ['tofu'] }, { recipeIds: ['52814'] }],
+    [tofuMeal],
+  );
+
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /ingredient-language resolver/);
+  assert.equal(body.data.recipes[0].title, 'Ma Po Tofu');
+});
+
+test('a Home page search runs when the message has ingredients and chats when it does not', async () => {
+  const withIngredients = await runChat(
+    { message: 'chicken + potatoes', findRecipes: true },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan: tofuPlan, reply: 'Nice!', followUpOptions: [] }, { ingredients: ['tofu'] }, { recipeIds: ['52814'] }],
+    [tofuMeal],
+  );
+  const withoutIngredients = await runChat(
+    { message: 'Hi', findRecipes: true, plan: { ingredients: [], cuisine: 'filipino', preferences: [] } },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan: { ingredients: [], cuisine: 'filipino', preferences: [] }, reply: 'Hi! What do you have?', followUpOptions: [] }],
+  );
+
+  assert.equal(withIngredients.body.data.action, 'generate_recipe');
+  assert.equal(withoutIngredients.body.data.reply, 'Hi! What do you have?');
+  assert.deepEqual(withoutIngredients.mealDbPaths, []);
+});
+
+test('asking for recipes without ingredients or a cuisine asks for them', async () => {
+  const { body, mealDbPaths } = await runChat(
+    { message: 'Show me recipes' },
+    [{ messageInEnglish: 'Test message.', intent: 'find_recipes', plan: { ingredients: [], cuisine: 'any', preferences: [] }, reply: 'Sure!', followUpOptions: [] }],
+  );
+
+  assert.equal(body.data.reply, 'Happy to help! What ingredients do you have, or which cuisine are you craving?');
+  assert.deepEqual(mealDbPaths, []);
+});
+
+test('a source miss offers the personal recipe creation path without generating an AI recipe', async () => {
+  const { status, body, prompts } = await runChat(
+    { message: 'I only have pata. What can I make?' },
+    [{ messageInEnglish: 'Test message.', intent: 'find_recipes', plan: { ingredients: ['pata'], cuisine: 'any', preferences: [] }, reply: 'Sure!', followUpOptions: [] }, { ingredients: ['pork hock'] }],
+  );
+
+  assert.equal(status, 200);
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(body, {
+    data: {
+      reply: "I couldn't find source recipes that match your current ingredients. You can create your own version and save it to My recipes.",
+      action: 'choose_fallback',
+      plan: { ingredients: ['pork hock'], cuisine: 'any', preferences: [] },
+      followUpOptions: [],
+      fallbackOptions: [{ id: 'add_recipe', label: 'Create your own version' }],
+      offerRecipeSearch: false,
+      recipes: [],
+    },
+  });
 });
 
 test('a question about shown recipes is answered from recipe data without a new search', async () => {
-  const originalFetch = globalThis.fetch;
-  const ollamaPrompts: string[] = [];
-  const mealDbPaths: string[] = [];
-  let responseBody: unknown;
-  let responseStatus = 0;
-  let nextError: unknown;
+  const { body, prompts, mealDbPaths } = await runChat(
+    { message: 'Are these filipino foods?', plan: tofuPlan, shownRecipeIds: ['52814'] },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan: tofuPlan, reply: 'No. Ma Po Tofu is listed as a Chinese recipe.', followUpOptions: [] }],
+    [tofuMeal],
+  );
 
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
-
-    if (url.pathname === '/api/generate') {
-      ollamaPrompts.push(JSON.parse(String(init?.body)).prompt);
-      const generatedResponse = ollamaPrompts.length === 1
-        ? {
-          userIntent: 'answer_only',
-          suggestion: 'Let me check the cuisine of those recipes.',
-          followUpQuestion: null,
-          followUpOptions: [],
-          plan: { ingredients: ['tofu'], cuisine: 'any', preferences: [] },
-        }
-        : { answer: 'No. Ma Po Tofu is listed as a Chinese recipe.' };
-      return new Response(JSON.stringify({ response: JSON.stringify(generatedResponse) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-
-    mealDbPaths.push(`${url.pathname}${url.search}`);
-    return new Response(JSON.stringify({
-      meals: [{ idMeal: '52814', strMeal: 'Ma Po Tofu', strArea: 'Chinese', strCategory: 'Beef', strInstructions: 'Cook the tofu.', strIngredient1: 'Tofu', strMeasure1: '450g' }],
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
-
-  const plan = { ingredients: ['tofu'], cuisine: 'any', preferences: [], questionCount: 0 };
-  const request = { body: { message: 'Are these filipino foods?', plan, shownRecipeIds: ['52814'] } } as Request;
-  const expressResponse = {
-    status: (status: number) => {
-      responseStatus = status;
-      return expressResponse;
-    },
-    json: (body: unknown) => {
-      responseBody = body;
-      return expressResponse;
-    },
-  } as unknown as Response;
-  const next: NextFunction = (error?: unknown) => {
-    nextError = error;
-  };
-
-  try {
-    await continueCookingConversation(request, expressResponse, next);
-
-    assert.equal(nextError, undefined);
-    assert.equal(responseStatus, 200);
-    assert.equal(ollamaPrompts.length, 2);
-    assert.match(ollamaPrompts[1], /"area":"Chinese"/);
-    assert.equal(mealDbPaths.length, 1);
-    assert.match(mealDbPaths[0], /lookup\.php\?i=52814/);
-    assert.deepEqual(responseBody, {
-      data: {
-        reply: 'No. Ma Po Tofu is listed as a Chinese recipe.',
-        action: 'answer',
-        plan,
-        followUpOptions: [],
-        fallbackOptions: [],
-        recipes: [],
-      },
-    });
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /"area":"Chinese"/);
+  assert.equal(mealDbPaths.length, 1);
+  assert.match(mealDbPaths[0], /lookup\.php\?i=52814$/);
+  assert.equal(body.data.reply, 'No. Ma Po Tofu is listed as a Chinese recipe.');
+  assert.deepEqual(body.data.recipes, []);
 });
 
-test('a follow-up question about shown recipes skips the decision step and the recipe search', async () => {
-  const originalFetch = globalThis.fetch;
-  const ollamaOperations: string[] = [];
-  const mealDbPaths: string[] = [];
-  let responseBody: unknown;
-  let responseStatus = 0;
-  let nextError: unknown;
+test('an unusable chat reply returns a provider error instead of a server error', async () => {
+  const { status, body } = await runChat(
+    { message: 'How long do I fry tofu?', plan: tofuPlan },
+    [{ messageInEnglish: 'Test message.', intent: 'chat', plan: tofuPlan, reply: 'x'.repeat(2_001), followUpOptions: [] }],
+  );
 
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
-
-    if (url.pathname === '/api/generate') {
-      const prompt = String(JSON.parse(String(init?.body)).prompt);
-      ollamaOperations.push(prompt.includes('cooking-plan extractor') ? 'plan update' : 'answer');
-      const generatedResponse = ollamaOperations.length === 1
-        ? { userIntent: 'answer_only', plan: { ingredients: ['tofu', 'pork'], cuisine: 'filipino', preferences: [] } }
-        : { answer: 'No. Hot and Sour Soup is listed as a Chinese recipe.' };
-      return new Response(JSON.stringify({ response: JSON.stringify(generatedResponse) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-
-    mealDbPaths.push(`${url.pathname}${url.search}`);
-    return new Response(JSON.stringify({
-      meals: [{ idMeal: '52796', strMeal: 'Hot and Sour Soup', strArea: 'Chinese', strCategory: 'Pork', strInstructions: 'Simmer the soup.', strIngredient1: 'Tofu', strMeasure1: '200g' }],
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
-
-  const plan = { ingredients: ['tofu'], cuisine: 'any', preferences: [], questionCount: 1 };
-  const request = { body: { message: 'Are these filipino foods?', plan, shownRecipeIds: ['52796'] } } as Request;
-  const expressResponse = {
-    status: (status: number) => {
-      responseStatus = status;
-      return expressResponse;
-    },
-    json: (body: unknown) => {
-      responseBody = body;
-      return expressResponse;
-    },
-  } as unknown as Response;
-  const next: NextFunction = (error?: unknown) => {
-    nextError = error;
-  };
-
-  try {
-    await continueCookingConversation(request, expressResponse, next);
-
-    assert.equal(nextError, undefined);
-    assert.equal(responseStatus, 200);
-    assert.deepEqual(ollamaOperations, ['plan update', 'answer']);
-    assert.equal(mealDbPaths.length, 1);
-    assert.match(mealDbPaths[0], /lookup\.php\?i=52796$/);
-    assert.deepEqual(responseBody, {
-      data: {
-        reply: 'No. Hot and Sour Soup is listed as a Chinese recipe.',
-        action: 'answer',
-        plan,
-        followUpOptions: [],
-        fallbackOptions: [],
-        recipes: [],
-      },
-    });
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test('an unusable shown-recipe answer returns a provider error instead of a server error', async () => {
-  const originalFetch = globalThis.fetch;
-  let ollamaRequestCount = 0;
-  let responseBody: unknown;
-  let responseStatus = 0;
-  let nextError: unknown;
-
-  globalThis.fetch = async () => {
-    ollamaRequestCount += 1;
-    const generatedResponse = ollamaRequestCount === 1
-      ? { userIntent: 'answer_only', plan: { ingredients: ['tofu'], cuisine: 'any', preferences: [] } }
-      : { answer: 'x'.repeat(2_001) };
-    return new Response(JSON.stringify({ response: JSON.stringify(generatedResponse) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
-
-  const request = { body: { message: 'How long do I fry tofu?', plan: { ingredients: ['tofu'], cuisine: 'any', preferences: [], questionCount: 1 } } } as Request;
-  const expressResponse = {
-    status: (status: number) => {
-      responseStatus = status;
-      return expressResponse;
-    },
-    json: (body: unknown) => {
-      responseBody = body;
-      return expressResponse;
-    },
-  } as unknown as Response;
-  const next: NextFunction = (error?: unknown) => {
-    nextError = error;
-  };
-
-  try {
-    await continueCookingConversation(request, expressResponse, next);
-
-    assert.equal(nextError, undefined);
-    assert.equal(responseStatus, 502);
-    assert.deepEqual(responseBody, {
-      error: {
-        code: 'AI_PROVIDER_INVALID_RESPONSE',
-        message: 'The recipe provider could not produce a valid response. Please try again.',
-      },
-    });
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  assert.equal(status, 502);
+  assert.equal(body.error.code, 'AI_PROVIDER_INVALID_RESPONSE');
 });

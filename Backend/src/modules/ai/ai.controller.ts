@@ -1,10 +1,64 @@
 import type { RequestHandler } from 'express';
-import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type AiConversationDecision, type AiInitialChatModelResponse, type CookingPlan, type FallbackChoice } from './ai.types.js';
-import { answerShownRecipeQuestion, decideConversationTurn, extractRecipeDraft, generateInitialChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights, updateConversationPlan } from './ollama.client.js';
+import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type CookingPlan, type FallbackChoice } from './ai.types.js';
+import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ollama.client.js';
 import { getTheMealDbRecipeById, searchTheMealDbRecipes, searchTheMealDbRecipesByCuisine } from '../recipes/themealdb.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
-import { formatConversationReply, formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, isValidConversationDecision, isValidInitialChatTurn, normalizeIngredient, parseStructuredRecipeDraft, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
+import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
+
+// File Helpers
+const getRecipesForPlan = async (plan: CookingPlan) => {
+  const externalRecipes = plan.ingredients.length > 0
+    ? await searchTheMealDbRecipes(plan.ingredients, plan.cuisine)
+    : await searchTheMealDbRecipesByCuisine(plan.cuisine);
+  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
+
+  if (externalRecipes.length > 0) {
+    const highlights = await selectExternalRecipeHighlights(plan, externalRecipes.slice(0, 5));
+    return { reply: formatExternalRecipeExplanation(plan, externalRecipes, highlights.recipeIds), recipes: externalRecipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)), fallbackOptions: [] };
+  }
+
+  return { reply: '', recipes: [], fallbackOptions: getFallbackOptions(plan.cuisine) };
+};
+
+const getFallbackRecipes = async (plan: CookingPlan, choice: FallbackChoice) => {
+  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
+
+  if (choice === 'relax_ingredients') {
+    const recipes = await searchTheMealDbRecipesByCuisine(plan.cuisine);
+    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
+    return {
+      reply: highlights
+        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
+        : `I still couldn't find ${formatCuisineName(plan.cuisine)} recipes from our recipe source.`,
+      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
+    };
+  }
+
+  if (choice === 'relax_cuisine') {
+    const recipes = await searchTheMealDbRecipes(plan.ingredients, 'any');
+    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
+    return {
+      reply: highlights
+        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
+        : 'I could not find source recipes for those ingredients.',
+      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
+    };
+  }
+
+  throw new Error(`Unsupported recipe fallback choice: ${choice}`);
+};
+
+const getShownRecipes = async (shownRecipeIds: string[]) => {
+  const shownRecipes: ExternalRecipe[] = [];
+
+  for (const id of shownRecipeIds) {
+    const recipe = await getTheMealDbRecipeById(id);
+    if (recipe) shownRecipes.push(recipe);
+  }
+
+  return shownRecipes;
+};
 
 export const generateRecipes: RequestHandler = async (request, response, next) => {
   const parsedRequest = aiRecipeRequestSchema.safeParse(request.body);
@@ -109,58 +163,6 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
   }
 };
 
-const getRecipesForPlan = async (plan: CookingPlan) => {
-  const externalRecipes = await searchTheMealDbRecipes(plan.ingredients, plan.cuisine);
-  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
-
-  if (externalRecipes.length > 0) {
-    const highlights = await selectExternalRecipeHighlights(plan, externalRecipes.slice(0, 5));
-    return { reply: formatExternalRecipeExplanation(plan, externalRecipes, highlights.recipeIds), recipes: externalRecipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)), fallbackOptions: [] };
-  }
-
-  return { reply: '', recipes: [], fallbackOptions: getFallbackOptions(plan.cuisine) };
-};
-
-const getFallbackRecipes = async (plan: CookingPlan, choice: FallbackChoice) => {
-  const availableIngredients = new Set(plan.ingredients.map(normalizeIngredient));
-
-  if (choice === 'relax_ingredients') {
-    const recipes = await searchTheMealDbRecipesByCuisine(plan.cuisine);
-    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
-    return {
-      reply: highlights
-        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
-        : `I still couldn't find ${formatCuisineName(plan.cuisine)} recipes from our recipe source.`,
-      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
-    };
-  }
-
-  if (choice === 'relax_cuisine') {
-    const recipes = await searchTheMealDbRecipes(plan.ingredients, 'any');
-    const highlights = recipes.length > 0 ? await selectExternalRecipeHighlights(plan, recipes.slice(0, 5)) : null;
-    return {
-      reply: highlights
-        ? formatExternalRecipeExplanation(plan, recipes, highlights.recipeIds)
-        : 'I could not find source recipes for those ingredients.',
-      recipes: recipes.map((recipe) => toExternalChatRecipe(recipe, availableIngredients)),
-    };
-  }
-
-  throw new Error(`Unsupported recipe fallback choice: ${choice}`);
-};
-
-const getShownRecipeAnswer = async (message: string, shownRecipeIds: string[]) => {
-  const shownRecipes: ExternalRecipe[] = [];
-
-  for (const id of shownRecipeIds) {
-    const recipe = await getTheMealDbRecipeById(id);
-    if (recipe) shownRecipes.push(recipe);
-  }
-
-  const { answer } = await answerShownRecipeQuestion(message, shownRecipes);
-  return answer;
-};
-
 export const continueCookingConversation: RequestHandler = async (request, response, next) => {
   const parsedRequest = aiChatRequestSchema.safeParse(request.body);
 
@@ -175,8 +177,8 @@ export const continueCookingConversation: RequestHandler = async (request, respo
     return;
   }
 
-  const { message, plan, fallbackChoice, shownRecipeIds } = parsedRequest.data;
-  let shownRecipeAnswer: string;
+  const { message, plan, history, fallbackChoice, findRecipes, shownRecipeIds } = parsedRequest.data;
+  let searchPlan: CookingPlan = plan;
 
   try {
     if (fallbackChoice) {
@@ -188,150 +190,50 @@ export const continueCookingConversation: RequestHandler = async (request, respo
           plan,
           followUpOptions: [],
           fallbackOptions: [],
+          offerRecipeSearch: false,
           recipes: fallbackResult.recipes,
         },
       });
       return;
     }
 
-    if (plan.questionCount === 0) {
-      let initialTurn: AiInitialChatModelResponse | null = null;
+    // The Find recipes button already has a plan to search, so it does not need the AI to read the message.
+    if (!findRecipes || plan.ingredients.length === 0) {
+      const chatTurn = await generateChatTurn(message, plan, history, await getShownRecipes(shownRecipeIds));
+      const { ingredients, cuisine } = chatTurn.plan;
+      const asksForRecipes = chatTurn.intent === 'find_recipes';
+      const shouldSearch = asksForRecipes ? ingredients.length > 0 || cuisine !== 'any' : findRecipes && ingredients.length > 0;
 
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        const candidate = await generateInitialChatTurn(message, plan, attempt === 1);
-        console.log(candidate, 'OLLAMA INITIAL CHAT TURN CANDIDATE');
-
-        if (isValidInitialChatTurn(candidate, message)) {
-          initialTurn = candidate;
-          console.log(initialTurn, 'VALID INITIAL CHAT TURN FROM OLLAMA');
-          break;
-        }
-      }
-
-      if (!initialTurn) {
-        response.status(502).json({
-          error: {
-            code: 'AI_PROVIDER_INVALID_RESPONSE',
-            message: 'The recipe provider could not produce a valid response. Please try again.',
-          },
-        });
-        return;
-      }
-
-      if (initialTurn.userIntent === 'answer_only') {
-        shownRecipeAnswer = await getShownRecipeAnswer(message, shownRecipeIds);
+      if (!shouldSearch) {
         response.status(200).json({
           data: {
-            reply: shownRecipeAnswer,
+            reply: asksForRecipes ? 'Happy to help! What ingredients do you have, or which cuisine are you craving?' : chatTurn.reply,
             action: 'answer',
-            plan,
-            followUpOptions: [],
+            plan: chatTurn.plan,
+            followUpOptions: !asksForRecipes && chatTurn.followUpOptions.length >= 2 ? chatTurn.followUpOptions : [],
             fallbackOptions: [],
+            offerRecipeSearch: ingredients.length > 0 && hasNewPlanDetails(plan, chatTurn.plan),
             recipes: [],
           },
         });
         return;
       }
 
-      const initialPlan = { ...initialTurn.plan, ingredients: await resolveIngredientsToEnglish(initialTurn.plan.ingredients), questionCount: 0 };
-
-      if (initialTurn.userIntent === 'find_recipes_now') {
-        const recipeResult = await getRecipesForPlan(initialPlan);
-        const hasFallbackOptions = recipeResult.fallbackOptions.length > 0;
-
-        response.status(200).json({
-          data: {
-            reply: hasFallbackOptions ? formatNoRecipeMatchReply(initialPlan.cuisine) : recipeResult.reply,
-            action: hasFallbackOptions ? 'choose_fallback' : 'generate_recipe',
-            plan: initialPlan,
-            followUpOptions: [],
-            fallbackOptions: recipeResult.fallbackOptions,
-            recipes: recipeResult.recipes,
-          },
-        });
-        return;
-      }
-
-      response.status(200).json({
-        data: {
-          reply: formatConversationReply(initialTurn.suggestion, initialTurn.followUpQuestion),
-          action: 'ask_follow_up',
-          plan: { ...initialTurn.plan, questionCount: 1 },
-          followUpOptions: initialTurn.followUpOptions,
-          fallbackOptions: [],
-          recipes: [],
-        },
-      });
-      return;
+      searchPlan = chatTurn.plan;
     }
 
-    const planUpdate = await updateConversationPlan(message, plan);
-
-    if (planUpdate.userIntent === 'answer_only') {
-      shownRecipeAnswer = await getShownRecipeAnswer(message, shownRecipeIds);
-      response.status(200).json({
-        data: {
-          reply: shownRecipeAnswer,
-          action: 'answer',
-          plan,
-          followUpOptions: [],
-          fallbackOptions: [],
-          recipes: [],
-        },
-      });
-      return;
-    }
-
-    const updatedPlan = { ...planUpdate.plan, ingredients: await resolveIngredientsToEnglish(planUpdate.plan.ingredients), questionCount: plan.questionCount };
-    console.log(planUpdate, 'OLLAMA CONVERSATION PLAN UPDATE');
-
-    let decision: AiConversationDecision | null = null;
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const candidate = await decideConversationTurn(updatedPlan, planUpdate.userIntent, attempt === 1);
-      console.log(candidate, 'OLLAMA CONVERSATION DECISION CANDIDATE');
-
-      if (isValidConversationDecision(candidate, updatedPlan)) {
-        decision = candidate;
-        console.log(decision, 'VALID OLLAMA CONVERSATION DECISION');
-        break;
-      }
-    }
-
-    if (!decision) {
-      response.status(502).json({
-        error: {
-          code: 'AI_PROVIDER_INVALID_RESPONSE',
-          message: 'The recipe provider could not produce a valid response. Please try again.',
-        },
-      });
-      return;
-    }
-
-    if (decision.action === 'ask_follow_up') {
-      response.status(200).json({
-        data: {
-          reply: formatConversationReply(decision.suggestion, decision.followUpQuestion),
-          action: 'ask_follow_up',
-          plan: { ...updatedPlan, questionCount: plan.questionCount + 1 },
-          followUpOptions: decision.followUpOptions,
-          fallbackOptions: [],
-          recipes: [],
-        },
-      });
-      return;
-    }
-
-    const recipeResult = await getRecipesForPlan(updatedPlan);
+    searchPlan = { ...searchPlan, ingredients: await resolveIngredientsToEnglish(searchPlan.ingredients) };
+    const recipeResult = await getRecipesForPlan(searchPlan);
     const hasFallbackOptions = recipeResult.fallbackOptions.length > 0;
 
     response.status(200).json({
       data: {
-        reply: hasFallbackOptions ? formatNoRecipeMatchReply(updatedPlan.cuisine) : recipeResult.reply,
+        reply: hasFallbackOptions ? formatNoRecipeMatchReply(searchPlan.cuisine) : recipeResult.reply,
         action: hasFallbackOptions ? 'choose_fallback' : 'generate_recipe',
-        plan: updatedPlan,
+        plan: searchPlan,
         followUpOptions: [],
         fallbackOptions: recipeResult.fallbackOptions,
+        offerRecipeSearch: false,
         recipes: recipeResult.recipes,
       },
     });

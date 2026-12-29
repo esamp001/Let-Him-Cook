@@ -1,9 +1,9 @@
 import { env } from '../../config/env.js';
 import { getRecipeCacheKey, logOllamaTiming, trimExpiredCacheEntries } from '../../back-end-helpers/ollama-client.helpers.js';
 import { createOllamaError, isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
-import { buildConversationDecisionPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt, buildInitialChatPrompt, buildPlanUpdatePrompt, buildRecipeDraftPrompt, buildRecipeSuggestionPrompt, buildShownRecipeAnswerPrompt } from '../../back-end-helpers/ollama-prompt.helpers.js';
-import { aiExternalRecipeHighlightsSchema, aiIngredientResolutionSchema, aiShownRecipeAnswerSchema, ingredientResolutionResponseFormat, shownRecipeAnswerResponseFormat } from './ai.schemas.js';
-import { aiConversationDecisionSchema, aiConversationPlanUpdateSchema, aiInitialChatModelResponseSchema, aiRecipeResponseSchema, recipeDraftSchema, type AiConversationDecision, type AiConversationPlanUpdate, type AiExternalRecipeHighlights, type AiIngredientResolution, type AiInitialChatModelResponse, type AiRecipeResponse, type AiShownRecipeAnswer, type CookingPlan, type CuisinePreference } from './ai.types.js';
+import { buildChatTurnPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt, buildRecipeDraftPrompt, buildRecipeSuggestionPrompt } from '../../back-end-helpers/ollama-prompt.helpers.js';
+import { aiChatTurnSchema, aiExternalRecipeHighlightsSchema, aiIngredientResolutionSchema, chatTurnResponseFormat, ingredientResolutionResponseFormat } from './ai.schemas.js';
+import { aiRecipeResponseSchema, recipeDraftSchema, type AiChatTurn, type AiExternalRecipeHighlights, type AiIngredientResolution, type AiRecipeResponse, type ChatHistoryMessage, type CookingPlan, type CuisinePreference } from './ai.types.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import type { OllamaGenerateResponse } from './interfaces/OllamaGenerateResponse.js';
 import type { StructuredGenerationResult } from './interfaces/StructuredGenerationResult.js';
@@ -50,34 +50,6 @@ const recipeResponseSchema = {
   required: ['availableIngredients', 'preferences', 'recipes'],
 } as const;
 
-const conversationPlanUpdateResponseSchema = {
-  type: 'object',
-  properties: {
-    userIntent: { type: 'string', enum: ['question', 'preference_response', 'answer_only'] },
-    plan: {
-      type: 'object',
-      properties: {
-        ingredients: { type: 'array', items: { type: 'string' }, maxItems: 20 },
-        cuisine: { type: 'string', enum: ['any', 'filipino', 'asian', 'italian', 'western'] },
-        preferences: { type: 'array', items: { type: 'string' }, maxItems: 8 },
-      },
-      required: ['ingredients', 'cuisine', 'preferences'],
-    },
-  },
-  required: ['userIntent', 'plan'],
-} as const;
-
-const conversationDecisionResponseSchema = {
-  type: 'object',
-  properties: {
-    suggestion: { type: 'string' },
-    followUpQuestion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    followUpOptions: { type: 'array', minItems: 0, maxItems: 6, items: { type: 'string' } },
-    action: { type: 'string', enum: ['ask_follow_up', 'generate_recipe'] },
-  },
-  required: ['suggestion', 'followUpQuestion', 'followUpOptions', 'action'],
-} as const;
-
 const recipeDraftResponseSchema = {
   type: 'object',
   properties: {
@@ -113,34 +85,16 @@ const externalRecipeHighlightsResponseSchema = {
   required: ['recipeIds'],
 } as const;
 
-const initialChatResponseSchema = {
-  type: 'object',
-  properties: {
-    userIntent: { type: 'string', enum: ['find_recipes_now', 'needs_clarification', 'answer_only'] },
-    suggestion: { type: 'string' },
-    followUpQuestion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    followUpOptions: { type: 'array', minItems: 0, maxItems: 6, items: { type: 'string' } },
-    plan: {
-      type: 'object',
-      properties: {
-        ingredients: { type: 'array', items: { type: 'string' }, maxItems: 20 },
-        cuisine: { type: 'string', enum: ['any', 'filipino', 'asian', 'italian', 'western'] },
-        preferences: { type: 'array', items: { type: 'string' }, maxItems: 8 },
-      },
-      required: ['ingredients', 'cuisine', 'preferences'],
-    },
-  },
-  required: ['userIntent', 'suggestion', 'followUpQuestion', 'followUpOptions', 'plan'],
-} as const;
-
 const recipeCache = new Map<string, { expiresAt: number; result: AiRecipeResponse }>();
 const cacheTtlMs = 5 * 60 * 1_000;
 const ollamaRequestTimeoutMs = 90_000;
 const ollamaKeepAlive = '30m';
 
+// Chat prompts include recent messages and shown recipes, so they need more context than a single request.
+// Every call shares this size because Ollama reloads the model when num_ctx changes.
 const defaultGenerationOptions: OllamaGenerationOptions = {
   temperature: 0.2,
-  num_ctx: 2048,
+  num_ctx: 4096,
   num_predict: 512,
 };
 const recipeImportGenerationOptions: OllamaGenerationOptions = {
@@ -197,42 +151,6 @@ export const generateRecipeSuggestions = async (message: string, cuisinePreferen
   return result;
 };
 
-export const generateInitialChatTurn = async (message: string, plan: CookingPlan, isRetry = false): Promise<AiInitialChatModelResponse> => {
-  let apiResponse: Response;
-
-  try {
-    apiResponse = await fetch(new URL('/api/generate', env.ollamaBaseUrl), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(ollamaRequestTimeoutMs),
-      body: JSON.stringify({
-        model: env.ollamaModel,
-        prompt: buildInitialChatPrompt(message, plan, isRetry),
-        format: initialChatResponseSchema,
-        stream: false,
-        think: false,
-        keep_alive: ollamaKeepAlive,
-        options: defaultGenerationOptions,
-      }),
-    });
-  } catch (error) {
-    throw createOllamaError('OLLAMA_UNAVAILABLE', 'Unable to connect to Ollama.', error);
-  }
-
-  if (!apiResponse.ok) {
-    throw createOllamaError('OLLAMA_UNAVAILABLE', `Ollama returned status ${apiResponse.status}.`);
-  }
-
-  const payload = await apiResponse.json() as OllamaGenerateResponse;
-  logOllamaTiming('initial chat turn', payload);
-
-  if (!payload.response) {
-    throw new Error('Ollama returned an empty response.');
-  }
-
-  return aiInitialChatModelResponseSchema.parse(JSON.parse(payload.response));
-};
-
 const generateStructuredResponse = async (
   prompt: string,
   format: object,
@@ -282,11 +200,6 @@ const generateStructuredResponse = async (
   }
 };
 
-export const updateConversationPlan = async (message: string, plan: CookingPlan, isRetry = false): Promise<AiConversationPlanUpdate> => {
-  const generated = await generateStructuredResponse(buildPlanUpdatePrompt(message, plan, isRetry), conversationPlanUpdateResponseSchema, 'conversation plan update');
-  return aiConversationPlanUpdateSchema.parse(generated.result);
-};
-
 export const resolveIngredientsToEnglish = async (ingredients: string[]): Promise<string[]> => {
   if (ingredients.length === 0) return [];
 
@@ -299,11 +212,6 @@ export const resolveIngredientsToEnglish = async (ingredients: string[]): Promis
 
   const { ingredients: resolvedIngredients }: AiIngredientResolution = parsedResolution.data;
   return resolvedIngredients;
-};
-
-export const decideConversationTurn = async (plan: CookingPlan, userIntent: 'question' | 'preference_response', isRetry = false): Promise<AiConversationDecision> => {
-  const generated = await generateStructuredResponse(buildConversationDecisionPrompt(plan, userIntent, isRetry), conversationDecisionResponseSchema, 'conversation decision');
-  return aiConversationDecisionSchema.parse(generated.result);
 };
 
 export const extractRecipeDraft = async (rawText: string): Promise<RecipeDraftImportResult> => {
@@ -352,13 +260,13 @@ export const selectExternalRecipeHighlights = async (plan: CookingPlan, recipes:
   return aiExternalRecipeHighlightsSchema.parse(generated.result);
 };
 
-export const answerShownRecipeQuestion = async (message: string, recipes: ExternalRecipe[]): Promise<AiShownRecipeAnswer> => {
-  const generated = await generateStructuredResponse(buildShownRecipeAnswerPrompt(message, recipes), shownRecipeAnswerResponseFormat, 'shown recipe answer');
-  const parsedAnswer = aiShownRecipeAnswerSchema.safeParse(generated.result);
+export const generateChatTurn = async (message: string, plan: CookingPlan, history: ChatHistoryMessage[], shownRecipes: ExternalRecipe[]): Promise<AiChatTurn> => {
+  const generated = await generateStructuredResponse(buildChatTurnPrompt(message, plan, history, shownRecipes), chatTurnResponseFormat, 'chat turn');
+  const parsedChatTurn = aiChatTurnSchema.safeParse(generated.result);
 
-  if (!parsedAnswer.success) {
-    throw createOllamaError('OLLAMA_INVALID_RESPONSE', 'The assistant did not return a usable answer.', parsedAnswer.error);
+  if (!parsedChatTurn.success) {
+    throw createOllamaError('OLLAMA_INVALID_RESPONSE', 'The assistant did not return a usable chat reply.', parsedChatTurn.error);
   }
 
-  return parsedAnswer.data;
+  return parsedChatTurn.data;
 };

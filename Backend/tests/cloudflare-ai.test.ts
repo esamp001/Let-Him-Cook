@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Request, RequestHandler, Response } from 'express';
+import { getInvalidReplyReason } from '../src/back-end-helpers/ai-error.helpers.js';
 import { getJsonText, isCloudflareDailyLimit } from '../src/back-end-helpers/cloudflare-ai.helpers.js';
 import { env } from '../src/config/env.js';
 import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from '../src/modules/ai/ai.client.js';
@@ -110,6 +111,34 @@ test('an unusable recipe draft asks for clearer text instead of failing', async 
 
   assert.equal(result.status, 422);
   assert.equal(requests.length, 1);
+});
+
+test('a rejected recipe draft logs the reason without the recipe text', async () => {
+  const replies: [string, string][] = [
+    ['{"title": "Secret sinigang", "ingredients": [{"name": "onion"', 'Recipe draft rejected: recipe draft import returned incomplete or invalid JSON.'],
+    [JSON.stringify({ ...draft, title: 'Secret sinigang', cuisine: 'secret', steps: [] }), 'Recipe draft rejected: cuisine (invalid_enum_value), steps (too_small)'],
+  ];
+  const originalWarn = console.warn;
+
+  for (const [reply, expectedLog] of replies) {
+    const logs: string[] = [];
+    console.warn = (message: string) => logs.push(message);
+
+    try {
+      await withCloudflare(() => createReply(reply), () => runHandler(createRecipeDraft, { rawText: recipeText }));
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.deepEqual(logs, [expectedLog]);
+  }
+
+  assert.equal(getInvalidReplyReason(new Error('Secret sinigang')), 'Unknown reason.');
+});
+
+test('the recipe draft prompt asks for JSON on one line, so the model does not fill its reply with blank lines', async () => {
+  const { requests } = await withCloudflare(() => createReply(JSON.stringify(draft)), () => extractRecipeDraft(recipeText));
+  assert.match(requests[0].body.messages[0].content, /Write the JSON on one line, without line breaks or indentation\./);
 });
 
 test('a cut-off recipe draft is marked as possibly incomplete', async () => {

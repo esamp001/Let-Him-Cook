@@ -61,7 +61,7 @@ Ingredients: ${JSON.stringify(ingredients)}
  */
 export const buildRecipeDraftPrompt = (rawText: string) => `
 You are Let Him Cook's private-recipe importer.
-Turn the user's supplied recipe text into a structured recipe draft. Return only JSON that conforms to the supplied schema.
+Turn the user's supplied recipe text into a structured recipe draft. Return only JSON that conforms to the supplied schema. Write the JSON on one line, without line breaks or indentation.
 
 Use only facts found in the supplied text. Do not invent ingredients, quantities, times, temperatures, or cooking steps. Use "Not specified" for a missing ingredient quantity, null for unavailable cookingTimeMinutes or difficulty, and mark an ingredient optional only when the text says it is optional. Classify cuisine only when the recipe name or text makes it clear; otherwise use "other".
 

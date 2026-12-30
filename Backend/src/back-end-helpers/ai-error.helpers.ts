@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import type { AiError } from './interfaces/AiError.js';
 
 export type AiErrorCode = 'AI_UNAVAILABLE' | 'AI_LIMIT_REACHED' | 'AI_INVALID_RESPONSE';
@@ -37,6 +38,18 @@ export const isAiError = (error: unknown, code?: AiErrorCode): error is AiError 
  * Description: Separates failures that need waiting from unusable AI replies, which can be tried again.
  */
 export const isAiOffline = (error: unknown): error is AiError => isAiError(error, 'AI_UNAVAILABLE') || isAiError(error, 'AI_LIMIT_REACHED');
+
+/**
+ * Name: getInvalidReplyReason.
+ * Returns: The fields that failed validation, or the message of the AI error.
+ * Parameters: cause, the reason stored in an AI_INVALID_RESPONSE error.
+ * Description: Explains a rejected reply in the server log without including any of its text, which can hold the user's recipe.
+ */
+export const getInvalidReplyReason = (cause: unknown): string => {
+  if (cause instanceof ZodError) return cause.issues.map(({ path, code }) => `${path.join('.')} (${code})`).join(', ');
+
+  return isAiError(cause) ? cause.message : 'Unknown reason.';
+};
 
 /**
  * Name: getAiOfflineError.

@@ -5,7 +5,7 @@ import { findTheMealDbIngredientNames, getTheMealDbRecipeById, listTheMealDbArea
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, isSameIngredient, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
-import { getAiOfflineError, isAiError, isAiOffline } from '../../back-end-helpers/ai-error.helpers.js';
+import { getAiOfflineError, getInvalidReplyReason, isAiError, isAiOffline } from '../../back-end-helpers/ai-error.helpers.js';
 import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
 import { matchesCuisine } from '../../back-end-helpers/themealdb-recipe.helpers.js';
 import { listPublishedCommunityRecipes } from '../recipes/recipe.repository.js';
@@ -212,6 +212,7 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     }
 
     if (isAiError(error, 'AI_INVALID_RESPONSE')) {
+      console.warn(`Recipe draft rejected: ${getInvalidReplyReason(error.cause)}`);
       response.status(422).json({
         error: {
           code: 'AI_PROVIDER_INVALID_RESPONSE',

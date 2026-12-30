@@ -21,3 +21,11 @@ export const isTikTokUrl = (value: string): boolean => {
  * Description: Finds the ID that TikTok's official player needs.
  */
 export const getTikTokVideoId = (videoUrl: string): string | null => videoUrl.match(/\/video\/(\d+)/)?.[1] ?? null;
+
+/**
+ * Name: getTikTokHandle.
+ * Returns: The creator's name with its @ sign, or null when the link does not contain it.
+ * Parameters: videoUrl, a TikTok link.
+ * Description: Shows whose video it is without asking TikTok. Short links, such as vm.tiktok.com, have no name.
+ */
+export const getTikTokHandle = (videoUrl: string): string | null => videoUrl.match(/tiktok\.com\/(@[\w.-]+)/)?.[1] ?? null;

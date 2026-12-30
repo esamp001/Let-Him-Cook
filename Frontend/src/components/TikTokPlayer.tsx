@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { PlayCircleOutlined } from '@ant-design/icons';
 import { Button, Typography } from 'antd';
-import { getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
+import { getTikTokHandle, getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { culinaryPalette } from '../theme/themeConfig';
 import type { TikTokPlayerProps } from '../types/interfaces/TikTokPlayerProps';
 
@@ -22,12 +22,33 @@ const styles: Record<string, CSSProperties> = {
     boxSizing: 'border-box',
     textAlign: 'center',
     borderRadius: 16,
-    border: `1px solid ${culinaryPalette.warmBorder}`,
-    background: culinaryPalette.warmSurface
+    color: culinaryPalette.surface,
+    background: culinaryPalette.primary
+  },
+  compactWrapper: {
+    maxWidth: '100%'
+  },
+  compactFrame: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    aspectRatio: 'auto',
+    padding: 16,
+    textAlign: 'left'
+  },
+  handle: {
+    maxWidth: '100%',
+    minWidth: 0,
+    fontSize: 15,
+    overflowWrap: 'anywhere'
+  },
+  playButton: {
+    flex: 'none'
   },
   video: {
     display: 'block',
     width: '100%',
+    maxWidth: 260,
+    margin: '0 auto',
     aspectRatio: '9 / 16',
     border: 0,
     borderRadius: 16,
@@ -37,7 +58,7 @@ const styles: Record<string, CSSProperties> = {
     margin: 0,
     fontSize: 13,
     lineHeight: 1.5,
-    color: culinaryPalette.textSecondary
+    color: culinaryPalette.successBackground
   },
   source: {
     margin: '10px 0 0',
@@ -46,14 +67,16 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const TikTokPlayer = ({ videoUrl, title }: TikTokPlayerProps) => {
+export const TikTokPlayer = ({ videoUrl, title, isCompact = false }: TikTokPlayerProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const videoId = getTikTokVideoId(videoUrl);
+  const handle = getTikTokHandle(videoUrl);
+  const frameStyle = { ...styles.frame, ...(isCompact ? styles.compactFrame : {}) };
 
   return (
-    <div style={styles.wrapper}>
+    <div style={{ ...styles.wrapper, ...(isCompact ? styles.compactWrapper : {}) }}>
       {!videoId ? (
-        <div style={styles.frame}>
+        <div style={frameStyle}>
           <p style={styles.note}>This video cannot be played here. Open it on TikTok instead.</p>
         </div>
       ) : isPlaying ? (
@@ -65,15 +88,16 @@ export const TikTokPlayer = ({ videoUrl, title }: TikTokPlayerProps) => {
           style={styles.video}
         />
       ) : (
-        <div style={styles.frame}>
+        <div style={frameStyle}>
           <Button
-            type="primary"
             icon={<PlayCircleOutlined />}
             onClick={() => setIsPlaying(true)}
+            style={styles.playButton}
           >
             Play video
           </Button>
-          <p style={styles.note}>The video loads from TikTok when you press play.</p>
+          {handle && <strong style={styles.handle}>{handle}</strong>}
+          {!isCompact && <p style={styles.note}>The video loads from TikTok when you press play.</p>}
         </div>
       )}
       <p style={styles.source}>

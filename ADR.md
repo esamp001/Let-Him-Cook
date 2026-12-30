@@ -555,3 +555,29 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 
 - Opening a past chat takes one more tap on a phone.
 - Wider screens keep the sidebar.
+
+## ADR 0025: Put the TikTok link first when adding a recipe
+
+**Status:** Accepted  
+**Date:** 2026-12-30
+
+**Context:** My recipes showed an optional TikTok link above a large recipe text box. The user pasted only a link and was asked for a recipe description, because link imports were off and the page did not say so. The user asked for a page centered on pasting a TikTok link, and approved a clickable design before it was built.
+
+**Decision:** The TikTok link is the main way to add a recipe.
+
+- **One field and one button:** the text box opens only when the user asks for it, when a link cannot be read, or when there is text to try again.
+- **Say why:** when a link cannot be read, the page gives the reason instead of asking for a description.
+- **Video beside the work:** the video shows while the user waits and while they check the draft.
+- **Missing amounts:** shown as empty fields and saved as "Not specified".
+
+This changes only the page. The import rules and limits in ADR 0017 stay the same.
+
+**Alternatives considered:**
+
+- **Keep both fields and only fix the message:** the text box would still look required.
+- **Show TikTok's cover image in the video panel:** it belongs to the creator, as ADR 0018 says.
+
+**Consequences:**
+
+- People who only paste text need one more tap.
+- Canceling while a link is being read still uses that link import, and the page says so.

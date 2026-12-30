@@ -68,7 +68,7 @@ Page titles are not consistent yet; see section 8.
 - Buttons and icons people tap are at least 40px tall on a phone.
 - Text in fields is 16px on a phone, set in `index.css`. Smaller text makes iPhones zoom into the page.
 - Below 768px, Chat replaces its sidebar with a **Recent chats** and **New chat** bar. Recent chats opens as a drawer from the left (ADR 0024).
-- Below 768px, list actions move under the text, and the draft's quantity and ingredient fields stack.
+- Below 768px, list actions move under the text. A draft's ingredient and amount stay side by side, so long lists stay short.
 
 ## 5. Components
 
@@ -110,7 +110,9 @@ Page titles are not consistent yet; see section 8.
 
 ### TikTok video
 
-- Always use `TikTokPlayer`. It shows a portrait panel with a **Play video** button, and loads TikTok only after the button is pressed.
+- Always use `TikTokPlayer`. It shows a portrait `primary` panel with a white **Play video** button and the creator's name from the link, and loads TikTok only after the button is pressed.
+- Pass `isCompact` on a phone when a form follows the video. The panel becomes a short row until the video plays.
+- `VideoPotIllustration` fills the same panel before there is a video. It sits on `primary` instead of the pale green circle.
 - A "Source: View on TikTok" link always shows below it, also when the video cannot be played.
 
 ### States
@@ -137,7 +139,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 | Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. The button to add ingredients to the shopping list stays at the bottom. |
 | Recipe photos | Community recipe details, owner only | Buttons on the photo open a window with a photo link field, then an upload button. Removing a photo asks for confirmation. |
 | Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
-| My recipes | Account menu | Paste text or a TikTok link, or both. With only a link, the recipe text is filled in from the video, and the page shows how many free link imports are left. Then review the editable draft beside the video and save privately. Steps stay empty when the text has none. Drafts share the limit of 20 AI requests in 15 minutes with the chat; after that, a message asks the user to try again later. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
+| My recipes | Account menu | Starts with one TikTok link field, a **Paste** button, and **Get the recipe**, beside a portrait video panel. **Paste recipe text instead** opens the text box. The page shows how many link imports are left. When a link cannot be read, a notice says why (none left, email not confirmed, or not available) and the text box opens. While it works, two steps, the time passed, and **Cancel** show beside the video. The draft then opens beside the video, which keeps playing, with the text from the video below it. Missing amounts are empty with a dashed border and a count above them; they are saved as "Not specified". Ingredients and steps can be added and removed. Steps stay empty when the text has none. If a draft fails, the text stays in the box, so trying again does not use another link import. Drafts share the limit of 20 AI requests in 15 minutes with the chat; after that, a message asks the user to try again later. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
 | Shopping list | Shopping List | One card of checkable items. Checked items are crossed out. Clearing the list asks for confirmation. |
 | Sign in and accounts | Login, Verify Email, Reset Password | Fridge illustration beside a form with two tabs, plus Google sign-in. |
 | Moderation | Account menu, admins only | Recipes and Reports tabs, each with a status filter. Recipes show their photo, and TikTok recipes a link to the source. Reject and unpublish are red. |
@@ -152,7 +154,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 
 These exist today. Do not copy them. Remove a line when it is fixed.
 
-- Page titles vary: 22px on Recipes, 26px on Shopping List, 30px on Moderation, 32px on recipe details, and Ant Design's default on My recipes. One size still has to be chosen.
+- Page titles vary: 22px on Recipes, 26px on Shopping List, 30px on Moderation, and 32px on recipe details and My recipes (28px on a phone). One size still has to be chosen.
 - Notifications use two systems: Ant Design `message` in most places, and the custom `toast` on My recipes, the shopping list, and recipe details.
 - Moderation shows a spinner while loading instead of `Skeleton` shapes.
 - Recipe loading cards use an 8px radius; real cards use 16px.

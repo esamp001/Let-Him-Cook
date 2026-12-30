@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
-import { Button, Card, Divider, Input, List, Popconfirm, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Card, Divider, Grid, Input, List, Popconfirm, Select, Space, Tag, Tooltip, Typography } from 'antd';
 import { SignInPrompt } from '../components/SignInPrompt';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
@@ -93,9 +93,13 @@ const styles: Record<string, CSSProperties> = {
   },
   ingredientRow: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(120px, 1fr) minmax(180px, 2fr)',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
     gap: 10,
     marginBottom: 10
+  },
+  compactIngredientRow: {
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    marginBottom: 20
   },
   stepRow: {
     display: 'flex',
@@ -144,6 +148,8 @@ const submittableStatuses: readonly CommunityRecipeStatus[] = ['private', 'rejec
 
 const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
+  const screens = Grid.useBreakpoint();
+  const isCompact = !screens.md;
   const [rawText, setRawText] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
@@ -533,7 +539,10 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                 <Divider />
                 <Typography.Title level={4}>Ingredients</Typography.Title>
                 {draft.ingredients.map((ingredient, index) => (
-                  <div key={index} style={styles.ingredientRow}>
+                  <div
+                    key={index}
+                    style={{ ...styles.ingredientRow, ...(isCompact ? styles.compactIngredientRow : {}) }}
+                  >
                     <Input aria-label={`Quantity for ingredient ${index + 1}`} value={ingredient.quantity} onChange={(event) => updateIngredient(index, 'quantity', event.target.value)} />
                     <Input aria-label={`Ingredient ${index + 1}`} value={ingredient.name} onChange={(event) => updateIngredient(index, 'name', event.target.value)} />
                   </div>
@@ -587,6 +596,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
             <Typography.Text type="secondary">Recipes you save privately will appear here.</Typography.Text>
           ) : (
             <List
+              itemLayout={isCompact ? 'vertical' : 'horizontal'}
               dataSource={myRecipes}
               renderItem={(recipe, index) => (
                 <List.Item
@@ -604,7 +614,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                           onConfirm={() => submitForReview(recipe)}
                         >
                           <Button
-                            size="small"
+                            size={isCompact ? 'middle' : 'small'}
                             icon={<SendOutlined />}
                             disabled={!currentUser?.emailVerified}
                             loading={busyRecipeId === recipe.recipeId}
@@ -624,14 +634,14 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                       onConfirm={() => deleteMyRecipe(recipe)}
                     >
                       <Button
-                        size="small"
+                        size={isCompact ? 'middle' : 'small'}
                         danger
                         type="text"
                         icon={<DeleteOutlined />}
                         aria-label={`Delete ${recipe.title}`}
                       />
                     </Popconfirm>,
-                  ]}
+                  ].filter(Boolean)}
                 >
                   <List.Item.Meta
                     title={(

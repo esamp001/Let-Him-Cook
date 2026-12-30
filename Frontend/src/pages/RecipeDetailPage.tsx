@@ -39,7 +39,7 @@ const styles: Record<string, CSSProperties> = {
   hero: {
     position: 'relative',
     width: '100%',
-    height: 380,
+    height: 'clamp(220px, 56vw, 380px)',
     borderRadius: 20,
     overflow: 'hidden',
     marginBottom: 24,
@@ -57,13 +57,17 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 10
   },
   title: {
-    fontSize: 32,
+    fontSize: 'clamp(24px, 6vw, 32px)',
+    lineHeight: 1.25,
     fontWeight: 800,
     color: culinaryPalette.text,
-    margin: 0
+    margin: 0,
+    minWidth: 0,
+    overflowWrap: 'anywhere'
   },
   favoriteButton: {
     background: culinaryPalette.surface,
@@ -71,6 +75,7 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: '50%',
     width: 44,
     height: 44,
+    flexShrink: 0,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -80,7 +85,8 @@ const styles: Record<string, CSSProperties> = {
   meta: {
     display: 'flex',
     alignItems: 'center',
-    gap: 16,
+    flexWrap: 'wrap',
+    gap: 12,
     marginBottom: 16
   },
   metaBadge: {
@@ -114,17 +120,18 @@ const styles: Record<string, CSSProperties> = {
     flex: '1 1 300px',
     minWidth: 0,
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    // Two columns when they fit, one on a phone.
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
     gap: 24
   },
   gridBesideVideo: {
-    gridTemplateColumns: '1fr'
+    gridTemplateColumns: 'minmax(0, 1fr)'
   },
   card: {
     backgroundColor: culinaryPalette.surface,
     borderRadius: 16,
     border: `1px solid ${culinaryPalette.border}`,
-    padding: 24,
+    padding: 'clamp(16px, 4vw, 24px)',
     boxShadow: '0 4px 14px rgba(0, 0, 0, 0.03)'
   },
   titleRowColumn: {
@@ -165,7 +172,9 @@ const styles: Record<string, CSSProperties> = {
     flex: 1,
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 12,
+    minWidth: 0
   },
   ingredientName: {
     fontSize: 14,
@@ -179,6 +188,7 @@ const styles: Record<string, CSSProperties> = {
   },
   ingredientQuantity: {
     fontSize: 13,
+    textAlign: 'right',
     color: culinaryPalette.textMuted
   },
   pantryBadge: {
@@ -209,8 +219,10 @@ const styles: Record<string, CSSProperties> = {
     minWidth: 20
   },
   stepText: {
+    minWidth: 0,
     fontSize: 14,
     lineHeight: 1.5,
+    overflowWrap: 'anywhere',
     color: culinaryPalette.textSecondary
   },
   ctaBar: {

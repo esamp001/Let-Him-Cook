@@ -1,16 +1,17 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, MessageOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Input, Spin } from 'antd';
+import { ArrowRightOutlined, ArrowUpOutlined, CheckCircleOutlined, HistoryOutlined, MessageOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Drawer, Grid, Input, Spin } from 'antd';
 import { ChefHatIcon } from '../components/ChefHatIcon';
 import { RecipeCard } from '../components/RecipeCard';
 import { UserAvatar } from '../components/UserAvatar';
+import type { CookingConversation } from '../types/interfaces/CookingConversation';
 import type { CookingChatPageProps } from '../types/interfaces/CookingChatPageProps';
 import { culinaryPalette } from '../theme/themeConfig';
 
 const styles: Record<string, CSSProperties> = {
   page: {
     width: '100%',
-    height: 'calc(100dvh - 72px)',
+    height: '100%',
     minHeight: 0,
     overflow: 'hidden',
     background: culinaryPalette.pageBackground
@@ -31,6 +32,21 @@ const styles: Record<string, CSSProperties> = {
     overflow: 'hidden',
     background: culinaryPalette.surface,
     borderRight: `1px solid ${culinaryPalette.border}`
+  },
+  compactBar: {
+    display: 'flex',
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: '8px 16px',
+    background: culinaryPalette.surface,
+    borderBottom: `1px solid ${culinaryPalette.border}`
+  },
+  drawerBody: {
+    display: 'flex',
+    flexDirection: 'column',
+    padding: 16
   },
   newChatButton: {
     width: '100%',
@@ -83,6 +99,9 @@ const styles: Record<string, CSSProperties> = {
     overflowY: 'auto',
     padding: '32px'
   },
+  compactConversation: {
+    padding: 16
+  },
   chat: {
     display: 'flex',
     flexDirection: 'column',
@@ -106,6 +125,9 @@ const styles: Record<string, CSSProperties> = {
     width: '82%',
     maxWidth: 1120,
     minWidth: 0
+  },
+  compactAssistantContent: {
+    width: '100%'
   },
   userContent: {
     maxWidth: '70%',
@@ -240,6 +262,9 @@ const styles: Record<string, CSSProperties> = {
     background: culinaryPalette.pageBackground,
     borderTop: `1px solid ${culinaryPalette.border}`
   },
+  compactChatFooter: {
+    padding: '10px 16px'
+  },
   composer: {
     display: 'flex',
     gap: 10,
@@ -278,6 +303,9 @@ const styles: Record<string, CSSProperties> = {
 const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindRecipes, onStartOver, onSelectRecipe, onViewAllRecipes, onSelectFallback, conversations, activeConversationId, onSelectConversation }: CookingChatPageProps) => {
   const [message, setMessage] = useState('');
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string[]>>({});
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isCompact = !screens.md;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -288,6 +316,11 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
 
     onSendMessage(message.trim());
     setMessage('');
+  };
+
+  const handleSelectConversation = (conversation: CookingConversation) => {
+    setIsHistoryOpen(false);
+    onSelectConversation(conversation);
   };
 
   const toggleOption = (messageId: string, option: string) => {
@@ -308,32 +341,57 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
     onSendMessage(`My choices: ${choices.join(', ')}.`);
   };
 
+  const conversationList = conversations.length > 0 && (
+    <div style={styles.conversationList}>
+      {conversations.map((conversation) => (
+        <Button
+          key={conversation.id}
+          type="text"
+          icon={<MessageOutlined />}
+          onClick={() => handleSelectConversation(conversation)}
+          style={{ ...styles.conversationButton, ...(conversation.id === activeConversationId ? styles.activeConversationButton : {}) }}
+        >
+          {conversation.title}
+        </Button>
+      ))}
+    </div>
+  );
+
   return (
     <section style={styles.page}>
       <div style={styles.layout}>
-        <aside style={styles.sidebar} aria-label="Recent chats">
-          <Button type="primary" icon={<PlusOutlined />} onClick={onStartOver} style={styles.newChatButton}>New chat</Button>
-          <hr style={styles.sidebarDivider} />
-          <h2 style={styles.sidebarTitle}>Recent chats</h2>
-          {conversations.length > 0 && (
-            <div style={styles.conversationList}>
-              {conversations.map((conversation) => (
-                <Button
-                  key={conversation.id}
-                  type="text"
-                  icon={<MessageOutlined />}
-                  onClick={() => onSelectConversation(conversation)}
-                  style={{ ...styles.conversationButton, ...(conversation.id === activeConversationId ? styles.activeConversationButton : {}) }}
-                >
-                  {conversation.title}
-                </Button>
-              ))}
-            </div>
-          )}
-        </aside>
+        {!isCompact && (
+          <aside
+            style={styles.sidebar}
+            aria-label="Recent chats"
+          >
+            <Button type="primary" icon={<PlusOutlined />} onClick={onStartOver} style={styles.newChatButton}>New chat</Button>
+            <hr style={styles.sidebarDivider} />
+            <h2 style={styles.sidebarTitle}>Recent chats</h2>
+            {conversationList}
+          </aside>
+        )}
 
         <div style={styles.chatContent}>
-          <div style={styles.conversation}>
+          {isCompact && (
+            <div style={styles.compactBar}>
+              <Button
+                type="text"
+                icon={<HistoryOutlined />}
+                onClick={() => setIsHistoryOpen(true)}
+              >
+                Recent chats
+              </Button>
+              <Button
+                type="text"
+                icon={<PlusOutlined />}
+                onClick={onStartOver}
+              >
+                New chat
+              </Button>
+            </div>
+          )}
+          <div style={{ ...styles.conversation, ...(isCompact ? styles.compactConversation : {}) }}>
             <div style={styles.chat} aria-live="polite">
               {messages.length === 0 && (
                 <p style={styles.empty}>Ask me anything about cooking, or tell me which ingredients you have. I&apos;ll find recipes whenever you ask.</p>
@@ -354,7 +412,7 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
                         style={styles.userAvatar}
                       />
                     )}
-                    <div style={isUser ? styles.userContent : styles.assistantContent}>
+                    <div style={isUser ? styles.userContent : { ...styles.assistantContent, ...(isCompact ? styles.compactAssistantContent : {}) }}>
                       {!isUser && (
                         <div style={styles.assistantStatus}>
                           <p style={styles.assistantStatusText}>{chatMessage.recipes?.length ? `${chatMessage.recipes.length} matching ${chatMessage.recipes.length === 1 ? 'recipe' : 'recipes'} found` : 'AI response'}</p>
@@ -440,13 +498,13 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
             </div>
           </div>
 
-          <footer style={styles.chatFooter}>
+          <footer style={{ ...styles.chatFooter, ...(isCompact ? styles.compactChatFooter : {}) }}>
             {error && <div style={styles.error}>{error}</div>}
             <form style={styles.composer} onSubmit={handleSubmit}>
               <Input
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Ask a cooking question or tell me what you have..."
+                placeholder={isCompact ? 'Ask or list ingredients...' : 'Ask a cooking question or tell me what you have...'}
                 disabled={isLoading}
                 style={styles.input}
               />
@@ -455,6 +513,17 @@ const CookingChatPage = ({ messages, isLoading, error, onSendMessage, onFindReci
           </footer>
         </div>
       </div>
+
+      <Drawer
+        title="Recent chats"
+        placement="left"
+        width="min(320px, 86vw)"
+        open={isCompact && isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        styles={{ body: styles.drawerBody }}
+      >
+        {conversationList || <p style={styles.empty}>Your past chats will appear here.</p>}
+      </Drawer>
     </section>
   );
 };

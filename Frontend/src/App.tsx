@@ -30,13 +30,22 @@ import type { AiRecipe } from './types/interfaces/AiRecipe';
 import { culinaryPalette } from './theme/themeConfig';
 
 const appShellStyle: CSSProperties = {
-  minHeight: '100vh',
+  minHeight: '100dvh',
   display: 'flex',
   flexDirection: 'column',
   backgroundColor: culinaryPalette.pageBackground
 };
+// The chat fills the screen and scrolls inside, so its message box stays visible.
+const chatShellStyle: CSSProperties = {
+  height: '100dvh',
+  minHeight: 0
+};
 const mainContentStyle: CSSProperties = {
-  flex: 1
+  flex: 1,
+  minHeight: 0
+};
+const mainAboveMobileNavStyle: CSSProperties = {
+  paddingBottom: 'var(--mobile-nav-height)'
 };
 
 const emptyCookingPlan: CookingPlan = {
@@ -73,6 +82,7 @@ function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthPage = location.pathname.toLowerCase() === '/login';
+  const isChatPage = location.pathname.toLowerCase().startsWith('/chat');
   const { currentUser } = useCurrentUser();
   const userId = currentUser?.id;
   const { shoppingList, addShoppingItems, toggleShoppingItem, deleteShoppingItem, clearShoppingList } = useShoppingList();
@@ -348,13 +358,13 @@ function App() {
   };
 
   return (
-    <div style={appShellStyle}>
+    <div style={{ ...appShellStyle, ...(isChatPage ? chatShellStyle : {}) }}>
       {/* Top Navigation Bar */}
       {!isAuthPage && <Navbar shoppingListCount={shoppingList.filter((i) => !i.checked).length} />}
       {!isAuthPage && <EmailVerificationBanner />}
 
       {/* Main Page Body */}
-      <main style={mainContentStyle}>
+      <main style={{ ...mainContentStyle, ...(isAuthPage ? {} : mainAboveMobileNavStyle) }}>
         <Routes>
           <Route path="/" element={<Navigate to="/Home" replace />} />
           <Route

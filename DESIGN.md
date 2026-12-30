@@ -60,6 +60,16 @@ Page titles are not consistent yet; see section 8.
 - Card shadow: `0 4px 14px rgba(0, 0, 0, 0.03)`.
 - At 640px and below, the bottom navigation replaces the top links.
 
+### Phones
+
+- Every page must fit a 320px wide screen with no sideways scrolling. Test long names, not only short ones.
+- Use `minmax(min(100%, 300px), 1fr)` or `minmax(0, 1fr)` for columns, so they stack or shrink instead of running off the screen.
+- `--mobile-nav-height` in `index.css` holds the height of the bottom navigation. The app adds it below every page, so nothing hides behind the bar.
+- Buttons and icons people tap are at least 40px tall on a phone.
+- Text in fields is 16px on a phone, set in `index.css`. Smaller text makes iPhones zoom into the page.
+- Below 768px, Chat replaces its sidebar with a **Recent chats** and **New chat** bar. Recent chats opens as a drawer from the left (ADR 0024).
+- Below 768px, list actions move under the text, and the draft's quantity and ingredient fields stack.
+
 ## 5. Components
 
 ### Tabs
@@ -118,9 +128,9 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 
 | Feature | Where | How it looks and behaves |
 |---|---|---|
-| Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu, and up to three suggestion pills under "Try:", taken from the ingredients of the popular recipes. When they cannot load, the row stays empty. Searching opens the chat. |
+| Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu (on its own row on a phone), and up to three suggestion pills under "Try:", taken from the ingredients of the popular recipes. When they cannot load, the row stays empty. Searching opens the chat. |
 | Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
-| Cooking chat | Chat | Past chats beside the conversation. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their source tag, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. After 20 AI requests in 15 minutes, the chat shows an error asking the user to try again later. When the AI's free daily limit is used up, the error asks them to come back tomorrow. |
+| Cooking chat | Chat | Past chats beside the conversation. On a phone, they open from a **Recent chats** button. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their source tag, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. After 20 AI requests in 15 minutes, the chat shows an error asking the user to try again later. When the AI's free daily limit is used up, the error asks them to come back tomorrow. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. Before any search, the title is "Recipes for you" and the empty state links to Home. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |

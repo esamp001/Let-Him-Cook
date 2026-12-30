@@ -61,12 +61,16 @@ const styles: Record<string, CSSProperties> = {
     alignItems: 'center',
     gap: 14,
     flex: 1,
+    minWidth: 0,
+    minHeight: 40,
     cursor: 'pointer'
   },
   itemName: {
     fontSize: 15,
     fontWeight: 600,
-    color: culinaryPalette.textSecondary
+    color: culinaryPalette.textSecondary,
+    minWidth: 0,
+    overflowWrap: 'break-word'
   },
   checkedItemName: {
     textDecoration: 'line-through',
@@ -77,7 +81,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 16,
-    maxWidth: '50%',
+    maxWidth: '45%',
     textAlign: 'right'
   },
   itemQuantity: {
@@ -93,7 +97,11 @@ const styles: Record<string, CSSProperties> = {
     border: 'none',
     color: culinaryPalette.textSubtle,
     cursor: 'pointer',
-    padding: 4,
+    width: 40,
+    height: 40,
+    marginRight: -12,
+    padding: 0,
+    flexShrink: 0,
     fontSize: 15
   },
   emptyCard: {

@@ -8,7 +8,8 @@ import type { SignInPromptProps } from '../types/interfaces/SignInPromptProps';
 
 const styles: Record<string, CSSProperties> = {
   card: {
-    maxWidth: 520,
+    width: 'min(520px, 100vw - 48px)',
+    maxWidth: '100%',
     margin: '48px auto',
     textAlign: 'center',
     borderRadius: 20

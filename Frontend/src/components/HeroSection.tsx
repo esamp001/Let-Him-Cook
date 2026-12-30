@@ -91,14 +91,14 @@ export const HeroSection = ({
         <div className="hero-content">
           <p className="hero-subtitle">Good food. Less stress.</p>
           <h1 className="hero-title">
-            Tell me what you have,
+            Tell me what you have,{' '}
             <br />
             I'll help you cook.
           </h1>
           <p className="hero-description">
-            Find delicious recipes based on your ingredients,
+            Find delicious recipes based on your ingredients,{' '}
             <br />
-            create shopping lists, and make cooking easier
+            create shopping lists, and make cooking easier{' '}
             <br />
             — one meal at a time.
           </p>
@@ -117,7 +117,12 @@ export const HeroSection = ({
                 }}
                 styles={{ root: { minWidth: 160 } }}
               >
-                <button type="button" aria-label="Choose cuisine preference" style={cuisineFilterStyle}>
+                <button
+                  type="button"
+                  className="hero-cuisine-filter"
+                  aria-label="Choose cuisine preference"
+                  style={cuisineFilterStyle}
+                >
                   <SlidersOutlined style={{ fontSize: 16 }} />
                   <span style={cuisineTextStyle}>
                     <span style={cuisineLabelStyle}>Cuisine</span>

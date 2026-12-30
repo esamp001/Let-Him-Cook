@@ -536,3 +536,22 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - Users' chat messages and recipe text are sent to Cloudflare, which says it does not train on them.
 - The free allowance is 10,000 neurons a day for the whole site. On the free plan the AI stops at the limit instead of adding a charge.
 - Cloudflare can change its models. Change `CLOUDFLARE_AI_MODEL` when one is removed.
+
+## ADR 0024: Open recent chats in a drawer on phones
+
+**Status:** Accepted  
+**Date:** 2026-12-30
+
+**Context:** On a phone, the 275px chat sidebar filled most of the screen and pushed the conversation and message box out of view.
+
+**Decision:** Below 768px, hide the sidebar and show a bar with **Recent chats** and **New chat** above the conversation. Recent chats opens the same list in an Ant Design `Drawer`. The chat fills the space between the top bar and the bottom navigation, so the message box always stays visible.
+
+**Alternatives considered:**
+
+- **Stack the sidebar above the conversation:** a long list of chats would push the conversation down the page.
+- **Hide recent chats on phones:** people could not reopen their saved chats.
+
+**Consequences:**
+
+- Opening a past chat takes one more tap on a phone.
+- Wider screens keep the sidebar.

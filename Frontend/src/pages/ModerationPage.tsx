@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { BookOutlined, FlagOutlined } from '@ant-design/icons';
-import { Button, Card, Collapse, Empty, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
+import { Button, Card, Collapse, Empty, Grid, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { SignInPrompt } from '../components/SignInPrompt';
@@ -68,7 +68,7 @@ const styles: Record<string, CSSProperties> = {
   page: {
     maxWidth: 960,
     margin: '0 auto',
-    padding: '32px 16px 80px'
+    padding: '32px 24px 80px'
   },
   heading: {
     margin: '0 0 4px',
@@ -113,6 +113,8 @@ const styles: Record<string, CSSProperties> = {
 const ModerationPage = () => {
   const navigate = useNavigate();
   const { currentUser, isLoadingUser } = useCurrentUser();
+  const screens = Grid.useBreakpoint();
+  const isCompact = !screens.md;
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilter>('queue');
   const [reportFilter, setReportFilter] = useState<ReportStatus>('open');
   const [recipes, setRecipes] = useState<ModerationRecipe[]>([]);
@@ -376,6 +378,7 @@ const ModerationPage = () => {
         </div>
       ) : (
         <List
+          itemLayout={isCompact ? 'vertical' : 'horizontal'}
           dataSource={reports}
           locale={{ emptyText: 'No reports here.' }}
           renderItem={(report) => (
@@ -383,7 +386,7 @@ const ModerationPage = () => {
               actions={report.status === 'open' ? [
                 <Button
                   key="resolve"
-                  size="small"
+                  size={isCompact ? 'middle' : 'small'}
                   loading={busyId === report.id}
                   onClick={() => void handleResolveReport(report, 'resolved')}
                 >
@@ -391,7 +394,7 @@ const ModerationPage = () => {
                 </Button>,
                 <Button
                   key="dismiss"
-                  size="small"
+                  size={isCompact ? 'middle' : 'small'}
                   type="text"
                   loading={busyId === report.id}
                   onClick={() => void handleResolveReport(report, 'dismissed')}

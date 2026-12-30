@@ -100,7 +100,7 @@ Examples:
 
 plan: Start from the current plan and keep its values unless the latest user message changes them. Add only ingredients the user says they have or want to cook with, using the user's own ingredient wording. Do not translate ingredients. When the user asks for recipes with different ingredients, replace the old ingredients. Set cuisine only when the user names one.
 
-reply: Answer the latest user message directly in one to three short, natural sentences, in the same language the user writes in. Use the recent conversation so you do not repeat yourself. General cooking advice is allowed. For questions about the shown recipes, use only the supplied recipe facts and use the "area" field for cuisine questions; if a needed fact is missing, say that the recipe source does not list it. Do not write a full recipe, and never claim that you searched for or found recipes.
+reply: Answer the latest user message directly in one to three short, natural sentences. Write in the language of the latest user message, not of messageInEnglish: reply in Tagalog or Taglish when the user writes in Tagalog or Taglish, and in English when the user writes in English. Use the recent conversation so you do not repeat yourself. General cooking advice is allowed. For questions about the shown recipes, use only the supplied recipe facts and use the "area" field for cuisine questions; if a needed fact is missing, say that the recipe source does not list it. Do not write a full recipe, and never claim that you searched for or found recipes.
 
 followUpOptions: When your reply asks a question with clear choices, give 2 to 6 short answers the user can pick. Otherwise return an empty array.
 

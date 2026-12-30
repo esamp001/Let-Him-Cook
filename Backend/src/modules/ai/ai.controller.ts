@@ -1,11 +1,11 @@
 import type { RequestHandler } from 'express';
 import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type CookingPlan, type FallbackChoice } from './ai.types.js';
-import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ollama.client.js';
+import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ai.client.js';
 import { findTheMealDbIngredientNames, getTheMealDbRecipeById, listTheMealDbAreaNames, listTheMealDbRecipes, searchTheMealDbRecipes } from '../recipes/themealdb.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, isSameIngredient, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
-import { isOllamaError } from '../../back-end-helpers/ollama-error.helpers.js';
+import { getAiOfflineError, isAiError, isAiOffline } from '../../back-end-helpers/ai-error.helpers.js';
 import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
 import { matchesCuisine } from '../../back-end-helpers/themealdb-recipe.helpers.js';
 import { listPublishedCommunityRecipes } from '../recipes/recipe.repository.js';
@@ -162,13 +162,8 @@ export const generateRecipes: RequestHandler = async (request, response, next) =
       },
     });
   } catch (error) {
-    if (isOllamaError(error, 'OLLAMA_UNAVAILABLE')) {
-      response.status(503).json({
-        error: {
-          code: 'AI_PROVIDER_UNAVAILABLE',
-          message: 'The recipe provider is temporarily unavailable. Please try again shortly.',
-        },
-      });
+    if (isAiOffline(error)) {
+      response.status(503).json({ error: getAiOfflineError(error, 'The cooking assistant') });
       return;
     }
 
@@ -211,17 +206,12 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
       },
     });
   } catch (error) {
-    if (isOllamaError(error, 'OLLAMA_UNAVAILABLE')) {
-      response.status(503).json({
-        error: {
-          code: 'AI_PROVIDER_UNAVAILABLE',
-          message: 'The recipe importer is temporarily unavailable. Please try again shortly.',
-        },
-      });
+    if (isAiOffline(error)) {
+      response.status(503).json({ error: getAiOfflineError(error, 'The recipe importer') });
       return;
     }
 
-    if (isOllamaError(error, 'OLLAMA_INVALID_RESPONSE')) {
+    if (isAiError(error, 'AI_INVALID_RESPONSE')) {
       response.status(422).json({
         error: {
           code: 'AI_PROVIDER_INVALID_RESPONSE',
@@ -310,21 +300,16 @@ export const continueCookingConversation: RequestHandler = async (request, respo
       },
     });
   } catch (error) {
-    if (isOllamaError(error, 'OLLAMA_UNAVAILABLE')) {
-      response.status(503).json({
-        error: {
-          code: 'AI_PROVIDER_UNAVAILABLE',
-          message: 'The recipe provider is temporarily unavailable. Please try again shortly.',
-        },
-      });
+    if (isAiOffline(error)) {
+      response.status(503).json({ error: getAiOfflineError(error, 'The cooking assistant') });
       return;
     }
 
-    if (isOllamaError(error, 'OLLAMA_INVALID_RESPONSE')) {
+    if (isAiError(error, 'AI_INVALID_RESPONSE')) {
       response.status(502).json({
         error: {
           code: 'AI_PROVIDER_INVALID_RESPONSE',
-          message: 'The recipe provider could not produce a valid response. Please try again.',
+          message: 'The cooking assistant could not answer that. Please try again.',
         },
       });
       return;

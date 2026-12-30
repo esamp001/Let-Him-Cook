@@ -483,7 +483,7 @@ sudo -u postgres createuser --pwprompt lethimcook
 sudo -u postgres createdb --owner=lethimcook lethimcook
 ```
 
-The AI features need Ollama with `qwen3:4b` and `qwen3:1.7b`, which do not fit on a 1 GB server. Everything else works without them.
+Ollama does not fit on a 1 GB server, so the live site uses Cloudflare Workers AI. In the Cloudflare dashboard, open **Workers AI > Use REST API** and create an API token. Copy the token and the Account ID for the next step.
 
 ### 14.2 Start the backend
 
@@ -505,9 +505,9 @@ CORS_ORIGIN=https://app.example.com
 APP_URL=https://app.example.com
 GOOGLE_REDIRECT_URI=https://app.example.com/api/v1/auth/google/callback
 TRUST_PROXY_HOPS=1
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-OLLAMA_MODEL=qwen3:4b
-OLLAMA_IMPORT_MODEL=qwen3:1.7b
+AI_PROVIDER=cloudflare
+CLOUDFLARE_ACCOUNT_ID=your account ID
+CLOUDFLARE_AI_TOKEN=your API token
 THEMEALDB_BASE_URL=https://www.themealdb.com/api/json/v1/1
 ADMIN_EMAIL=your admin email
 ADMIN_NAME=your admin name

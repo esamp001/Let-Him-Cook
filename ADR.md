@@ -83,7 +83,7 @@ This file records every feature and significant decision: what we chose, why, an
 
 ## ADR 0004: Run AI on self-hosted Ollama with Qwen3 4B
 
-**Status:** Accepted  
+**Status:** Superseded by ADR 0023 for the live site; still used for development  
 **Date:** 2026-10-27
 
 **Context:** Early development needs an AI model without per-request quotas from a cloud provider.
@@ -507,3 +507,32 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - People on the same network share one limit.
 - Counts are kept in memory, so they start again when the backend restarts.
 - This does not limit how many requests the AI handles at the same time.
+
+## ADR 0023: Use Cloudflare Workers AI on the live site
+
+**Status:** Accepted  
+**Date:** 2026-12-30
+
+**Context:** The live server has 1 GB of memory. `qwen3:4b` needs about 2.5 GB and `qwen3:1.7b` about 1.4 GB, so chat, Home search, and recipe drafts did not work there. The project must stay free.
+
+**Decision:** Add Cloudflare Workers AI as a second provider, chosen with `AI_PROVIDER`. The live site uses `cloudflare`; development can keep `ollama`. All AI features go through the same function, so one setting switches all of them.
+
+- **Model:** `CLOUDFLARE_AI_MODEL`, by default `@cf/aisingapore/gemma-sea-lion-v4-27b-it`, which is trained for Southeast Asian languages. In tests on 2026-12-30 it read every Taglish message correctly and usually answered chats in 1 to 2 seconds.
+- **Daily limit:** when the free allowance is used up, users are asked to come back tomorrow.
+- **Checks:** replies are validated with the same schemas as Ollama's.
+
+**Alternatives considered:**
+
+- **Ollama on the live server:** the models do not fit in its memory.
+- **A free Oracle Ampere server:** out of capacity on every try.
+- **Ollama on the owner's computer through a tunnel:** the AI would stop whenever the computer is off.
+- **Groq:** about 100 free requests a day for each model checked.
+- **`gemma-4-26b-a4b-it` on Cloudflare:** costs about a third as much per message, but often searched for recipes when the user only named ingredients in Tagalog, and a few replies took 23 to 40 seconds.
+- **`glm-4.7-flash` on Cloudflare:** also searched without being asked, and answered Tagalog in English.
+- **Google Gemini:** its free use can help improve Google's products.
+
+**Consequences:**
+
+- Users' chat messages and recipe text are sent to Cloudflare, which says it does not train on them.
+- The free allowance is 10,000 neurons a day for the whole site. On the free plan the AI stops at the limit instead of adding a charge.
+- Cloudflare can change its models. Change `CLOUDFLARE_AI_MODEL` when one is removed.

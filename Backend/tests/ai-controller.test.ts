@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NextFunction, Request, Response } from 'express';
+import { env } from '../src/config/env.js';
 import { db } from '../src/database/knex.js';
 import { continueCookingConversation } from '../src/modules/ai/ai.controller.js';
+
+env.aiProvider = 'ollama';
 
 const communityRecipeId = '9b6c1c9e-6f55-4c1c-8d5a-0c1f6a1f0a11';
 const communityRows: Record<string, unknown[]> = {

@@ -187,15 +187,16 @@ Consider introducing background jobs, caching, or separate services only when ac
 
 ### MVP
 
-The MVP may use **Ollama with Qwen3 4B** as the AI provider. Qwen3 4B is an open-weight model that can run on the same development machine or VPS as the backend, avoiding per-request cloud-provider quotas during early development.
+The live site uses **Cloudflare Workers AI**, because its server is too small to run a model (ADR 0023). Development may use **Ollama with Qwen3 4B**. `AI_PROVIDER` chooses between them. Qwen3 4B is an open-weight model that can run on the same development machine or VPS as the backend, avoiding per-request cloud-provider quotas during early development.
 
-- Keep the model provider entirely inside the AI module.
+- Keep the model provider entirely inside the AI module. `ai.client.ts` holds the AI features; `ollama.client.ts` and `cloudflare-ai.client.ts` only send requests. A new AI feature must use `generateStructuredResponse`, so it works with both.
+- Cloudflare receives users' messages. Never send it account details, and never log or commit `CLOUDFLARE_AI_TOKEN`.
 - The Express controller must continue to call a provider-neutral function such as `generateRecipeSuggestions(message, cuisinePreference)`.
 - Keep Ollama private on `localhost:11434`; never expose its port directly to the public internet.
 - Validate every model response with the existing structured schema before returning it to the frontend.
 - Treat AI-generated recipes as suggestions. Recipe facts, ingredient comparisons, and shopping-list calculations remain application logic.
 
-The initial self-hosted deployment may run the following on one low-traffic VPS:
+A larger VPS may run everything, including the AI:
 
 ```text
 Internet

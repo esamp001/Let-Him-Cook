@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isOllamaError } from '../src/back-end-helpers/ollama-error.helpers.js';
-import { resolveIngredientsToEnglish } from '../src/modules/ai/ollama.client.js';
+import { env } from '../src/config/env.js';
+import { isAiError } from '../src/back-end-helpers/ai-error.helpers.js';
+import { resolveIngredientsToEnglish } from '../src/modules/ai/ai.client.js';
+
+env.aiProvider = 'ollama';
 
 test('ingredient resolver translates every supplied ingredient in one request', async () => {
   const originalFetch = globalThis.fetch;
@@ -34,7 +37,7 @@ test('ingredient resolver rejects a response that drops an ingredient', async ()
   try {
     await assert.rejects(
       resolveIngredientsToEnglish(['talong', 'manok', 'kamatis']),
-      (error: unknown) => isOllamaError(error, 'OLLAMA_INVALID_RESPONSE')
+      (error: unknown) => isAiError(error, 'AI_INVALID_RESPONSE')
         && error.message === 'The ingredient resolver did not return one English ingredient for every supplied ingredient.',
     );
   } finally {

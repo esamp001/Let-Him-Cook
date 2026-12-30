@@ -10,8 +10,8 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    // The backend's HTTPS address on the VPS. Replace it before the first deploy.
-    "API_ORIGIN": "https://api.example.com"
+    // The backend's HTTPS address on the VPS.
+    "API_ORIGIN": "https://lethimcook-api.duckdns.org"
   }
   // PROXY_SECRET is a secret, so it is never written here. Set it with: npx wrangler@4 secret put PROXY_SECRET
 }

@@ -137,13 +137,16 @@ export const searchTheMealDbRecipes = async (ingredients: string[]): Promise<Ext
     (ingredientMatchCounts.get(second) ?? 0) - (ingredientMatchCounts.get(first) ?? 0)
   ));
 
-  const details: (ExternalRecipe | null)[] = [];
+  // One ingredient can match over 100 recipes. TheMealDB blocks that many lookups, so the saved list is used first.
+  const listedRecipes = new Map((await listTheMealDbRecipes()).map((recipe) => [recipe.id, recipe]));
+  const recipes: ExternalRecipe[] = [];
+
   for (const id of ids) {
-    const meals = await getMeals(`lookup.php?i=${encodeURIComponent(id)}`);
-    details.push(meals[0] ? toExternalRecipe(meals[0]) : null);
+    const recipe = listedRecipes.get(id) ?? await getTheMealDbRecipeById(id);
+    if (recipe) recipes.push(recipe);
   }
 
-  return details.filter((recipe): recipe is ExternalRecipe => Boolean(recipe && recipe.ingredients.length > 0 && recipe.steps.length > 0));
+  return recipes;
 };
 
 export const getTheMealDbRecipeById = async (id: string): Promise<ExternalRecipe | null> => {

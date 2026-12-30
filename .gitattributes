@@ -1,0 +1,2 @@
+# Linux on the VPS needs these files without Windows line endings.
+deploy/** text eol=lf

@@ -107,6 +107,16 @@ dist
 # Docusaurus cache and generated files
 .docusaurus
 
+# SSH keys
+*.key
+*.key.pub
+*.pem
+*.ppk
+
+# Cloudflare Wrangler files
+.wrangler/
+.dev.vars
+
 # Serverless directories
 .serverless/
 

@@ -457,3 +457,34 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - Run `npm run seed:run` after migrating. Without the seed, Asian, Italian, and Western searches find only community recipes.
 - Countries without a group, such as Mexico and Turkey, and recipes without an area only appear for "Any cuisine".
 - Matching rules, such as "fish sauce is not fish", stay in the code because they are rules and not records.
+
+## ADR 0021: Host the frontend on Cloudflare and the backend on an Oracle VPS
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** The app needs a public address. The backend, PostgreSQL, and Ollama need a server, and a free Oracle VPS is available. Sign-in uses `SameSite=Lax` cookies and the frontend calls `/api` on its own address. A spoken TikTok import can take more than two minutes.
+
+**Decision:**
+
+- **Frontend:** Cloudflare Workers serves the built files. A small Worker forwards `/api` to the backend, so the browser sees one address and no app code changes.
+- **Backend:** Nginx, Express, and PostgreSQL run on the VPS. Nginx waits up to five minutes for a reply.
+- **Shared secret:** the Worker sends a secret that Nginx checks, so nobody can skip the Worker and fake a visitor address to avoid the rate limits.
+- **Visitor address:** the Worker passes the visitor's IP address, and Nginx sends only that one to Express.
+- **DNS only:** the backend address does not use Cloudflare's proxy, which stops replies after 125 seconds.
+
+**Alternatives considered:**
+
+- **Everything on the VPS:** simpler, with one server to set up. The owner chose Cloudflare for the frontend.
+- **Cloudflare Pages:** Cloudflare recommends Workers for new sites.
+- **Vercel:** stops waiting for the backend after 120 seconds, and its free plan is for non-commercial use.
+- **A free Cloudflare Tunnel address:** it changes whenever the tunnel restarts.
+- **Calling the backend address directly from the browser:** needs changes to cookies, CORS, and every request.
+
+**Consequences:**
+
+- The free Workers plan allows 100,000 `/api` requests a day.
+- The VPS has 1 GB of memory, so Ollama does not fit. AI chat and recipe drafts show an error on the live site until the AI runs somewhere else.
+- The secret must match in Cloudflare and Nginx. Change both together.
+- The VPS address is public in DNS, but requests without the secret get `403`.
+- Steps are in the Deployment section of `README.md`.

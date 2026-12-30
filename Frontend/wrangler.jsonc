@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "let-him-cook",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "./dist/",
+    // Page addresses such as /Recipes load the app instead of a "not found" page.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // The backend's HTTPS address on the VPS. Replace it before the first deploy.
+    "API_ORIGIN": "https://api.example.com"
+  }
+  // PROXY_SECRET is a secret, so it is never written here. Set it with: npx wrangler@4 secret put PROXY_SECRET
+}

@@ -420,3 +420,151 @@ Potential MVP metrics:
 ## 13. One-Sentence Product Definition
 
 **An AI cooking assistant that understands what you have, finds recipes you can realistically make, connects you to relevant cooking tutorials, and tells you exactly what ingredients you still need.**
+
+---
+
+## 14. Deployment
+
+The frontend runs on Cloudflare Workers and the backend on an Oracle VPS (see ADR 0021 in `ADR.md`).
+
+```text
+Visitor -> Cloudflare Worker
+             |- pages and images -> Frontend/dist
+             `- /api/...         -> https://api.example.com
+                                      -> Nginx -> Express :4000 -> PostgreSQL
+```
+
+Replace `api.example.com` with your backend address and `app.example.com` with your frontend address. The frontend address can be the free `workers.dev` one. These steps assume Oracle Linux 9 with the user `opc`.
+
+### 14.0 The live setup
+
+| Item | Value |
+|---|---|
+| Frontend | `https://let-him-cook.ellejunsampaga.workers.dev` |
+| Backend address | `lethimcook-api.duckdns.org` (DuckDNS) |
+| Server | Oracle instance `instance-20260824-2201`, Oracle Linux 9, 1 GB memory |
+| Server user | `opc` |
+| SSH private key | `ssh-key-2026-08-24.key`, in the owner's `Downloads` folder on their Windows computer |
+| Database | PostgreSQL 13 on the server, database and user `lethimcook` |
+| Shared secret | `/etc/nginx/let-him-cook-secret.conf` on the server |
+| Backend settings | `/opt/let-him-cook/Backend/.env` on the server |
+
+Connect from PowerShell on that computer:
+
+```powershell
+ssh -i "$HOME\Downloads\ssh-key-2026-08-24.key" opc@lethimcook-api.duckdns.org
+```
+
+- Only write where the key is. Never put the key itself, a password, or the shared secret in this file or anywhere in the repository.
+- Oracle cannot show the private key again, so keep a backup copy somewhere safe. Update this table if the file moves.
+- Other apps run on this server, so check before stopping a service or changing Node.js, Nginx, or PostgreSQL.
+
+### 14.1 Prepare the VPS
+
+1. Get an address that points to the VPS IP address. A free DuckDNS name works. For a domain in Cloudflare DNS, set it to **DNS only**, because the normal proxy stops replies after 125 seconds.
+2. In Oracle, add ingress rules for TCP ports 80 and 443 to the subnet's security list. Keep 4000, 5432, and 11434 closed.
+3. Open the same ports on the server, install Nginx and Certbot, and let Nginx reach the backend:
+
+```bash
+sudo firewall-cmd --permanent --add-service=http --add-service=https
+sudo firewall-cmd --reload
+sudo dnf install -y nginx git oracle-epel-release-el9
+sudo dnf config-manager --enable ol9_developer_EPEL
+sudo dnf install -y certbot python3-certbot-nginx
+sudo setsebool -P httpd_can_network_connect 1
+sudo systemctl enable --now nginx
+```
+
+4. Check that `node -v` shows 20 or newer and that `which node` shows `/usr/bin/node`. If the path differs, change `ExecStart` in the service file.
+5. Create a database user and an empty database. The first command asks for a new password:
+
+```bash
+sudo -u postgres createuser --pwprompt lethimcook
+sudo -u postgres createdb --owner=lethimcook lethimcook
+```
+
+The AI features need Ollama with `qwen3:4b` and `qwen3:1.7b`, which do not fit on a 1 GB server. Everything else works without them.
+
+### 14.2 Start the backend
+
+1. Download the code:
+
+```bash
+sudo mkdir -p /opt/let-him-cook
+sudo chown opc:opc /opt/let-him-cook
+git clone https://github.com/esamp001/Let-Him-Cook.git /opt/let-him-cook
+```
+
+2. Create `Backend/.env` from `Backend/.env.example`, then run `chmod 600 .env`. Never commit it. For the live server:
+
+```text
+NODE_ENV=production
+PORT=4000
+DATABASE_URL=postgres://lethimcook:PASSWORD@127.0.0.1:5432/lethimcook
+CORS_ORIGIN=https://app.example.com
+APP_URL=https://app.example.com
+GOOGLE_REDIRECT_URI=https://app.example.com/api/v1/auth/google/callback
+TRUST_PROXY_HOPS=1
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:4b
+OLLAMA_IMPORT_MODEL=qwen3:1.7b
+THEMEALDB_BASE_URL=https://www.themealdb.com/api/json/v1/1
+ADMIN_EMAIL=your admin email
+ADMIN_NAME=your admin name
+ADMIN_PASSWORD=a strong password
+```
+
+   Also fill in the `SMTP_*` and `EMAIL_FROM` values, and the Google client values if you use Google sign-in. Add the same redirect address to the Google OAuth client. Leave `SUPADATA_API_KEY` empty to keep TikTok link imports off.
+
+3. Build it, prepare the database, and start the service:
+
+```bash
+cd /opt/let-him-cook/Backend
+npm ci
+npm run build
+npm run migrate:latest
+npm run seed:run
+sudo cp ../deploy/let-him-cook-backend.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now let-him-cook-backend
+curl http://127.0.0.1:4000/api/v1/health
+```
+
+### 14.3 Set up Nginx
+
+1. Create the shared secret with `openssl rand -hex 32`. Keep it for step 14.4.
+2. Put it in `/etc/nginx/let-him-cook-secret.conf` as `set $proxy_secret "YOUR_SECRET";`, then run `sudo chmod 600` on that file. Never leave the value empty.
+3. Turn the site on, after replacing `api.example.com` in the copied file:
+
+```bash
+sudo cp /opt/let-him-cook/deploy/nginx/let-him-cook.conf /etc/nginx/conf.d/
+sudo nano /etc/nginx/conf.d/let-him-cook.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d api.example.com
+sudo systemctl enable --now certbot-renew.timer
+```
+
+`https://api.example.com/api/v1/health` should now answer `403`, because only the Worker knows the secret.
+
+### 14.4 Deploy the frontend
+
+1. Set `API_ORIGIN` in `Frontend/wrangler.jsonc` to `https://api.example.com`.
+2. From the `Frontend` folder on your computer, run:
+
+```bash
+npm run build
+npx wrangler@4 login
+npx wrangler@4 deploy
+npx wrangler@4 secret put PROXY_SECRET
+```
+
+   Paste the secret from step 14.3 when asked. Until then, every `/api` request answers `403`.
+
+3. Open the frontend address, sign in, and ask the chat a question.
+
+### 14.5 Update the live app
+
+- **Backend:** `git pull`, `npm ci`, `npm run build`, `npm run migrate:latest`, `npm run seed:run`, then `sudo systemctl restart let-him-cook-backend`.
+- **Frontend:** `npm run build`, then `npx wrangler@4 deploy`.
+- **Errors:** `sudo journalctl -u let-him-cook-backend -n 100`.
+- **Backups:** copy the output of `pg_dump` off the VPS regularly, because Oracle may reclaim idle free servers.

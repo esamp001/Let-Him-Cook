@@ -1,0 +1,17 @@
+# systemd service that keeps the backend running and starts it again after a reboot.
+[Unit]
+Description=Let Him Cook backend
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=opc
+# The backend reads its settings from the .env file in this folder.
+WorkingDirectory=/opt/let-him-cook/Backend
+ExecStart=/usr/bin/node dist/server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

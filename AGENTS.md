@@ -208,6 +208,13 @@ Internet
 
 This setup is appropriate for development, a portfolio, or a low-traffic MVP. It should limit concurrent AI generations so that model inference does not starve the backend or database of CPU and memory.
 
+### Deployment
+
+- The frontend runs on Cloudflare Workers and the backend on an Oracle VPS (ADR 0021). Follow the Deployment section of `README.md`.
+- `Frontend/worker/index.ts` only forwards `/api` to the backend. Keep application logic in the backend.
+- Keep calling the API with relative `/api/v1/...` addresses. Never put the backend address in frontend code.
+- Never commit `PROXY_SECRET`. It lives in Cloudflare's secrets and in Nginx on the VPS.
+
 ### Future Scale
 
 When demand or response-time requirements grow, keep the backend API and AI module contract unchanged while moving inference to dedicated infrastructure:

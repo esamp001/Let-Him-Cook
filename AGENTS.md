@@ -397,7 +397,7 @@ For the MVP, use ingredient matching as the primary sort. Authenticated reaction
 
 ### Account Security
 
-- Rate limits (`Backend/src/middleware/rateLimits.ts`, in memory per server process): sign-in 10 per 15 minutes, sign-up 5 per hour, account emails 5 per 15 minutes, and link confirmations 20 per 15 minutes per IP. Set `TRUST_PROXY_HOPS=1` behind Nginx so limits see the real client IP.
+- Rate limits (`Backend/src/middleware/rateLimits.ts`, in memory per server process): sign-in 10 per 15 minutes, sign-up 5 per hour, account emails 5 per 15 minutes, link confirmations 20 per 15 minutes, and AI requests 20 per 15 minutes (chat and recipe drafts together) per IP. Set `TRUST_PROXY_HOPS=1` behind Nginx so limits see the real client IP.
 - Email verification: sign-up emails a 24-hour link to `/Verify-Email`. Google accounts are verified automatically. Unverified users can sign in, but submitting, rating, and reporting community recipes require `requireVerifiedEmail`.
 - Password reset: `/api/v1/auth/password-reset/request` always answers the same way, so emails cannot be discovered. The 30-minute link opens `/Reset-Password`; using it changes the password, verifies the email, and signs out every session.
 - Emailed tokens and session tokens are stored only as SHA-256 hashes (`auth_tokens`, `user_sessions`). Each link works once, and a newer link replaces older unused ones.
@@ -453,7 +453,7 @@ For the MVP, use ingredient matching as the primary sort. Authenticated reaction
 - The backend decides who may access data. Protect every private API route (for example personal recipes, saves, reactions, reports, and submissions) with the `requireAuth` middleware, and read the signed-in user from `response.locals.authUser`. Never trust a user ID sent by the frontend.
 - Admin routes must also use `requireRole('admin')` from `Backend/src/middleware/requireRole.ts` after `requireAuth`, which returns `403` for other roles.
 - Community actions that need a confirmed email (submitting, rating, reporting) also use `requireVerifiedEmail`. Public routes that show extra details to signed-in users use `optionalAuth`.
-- Rate-limit public account endpoints (sign-in, sign-up, emails, link confirmations) with the limiters in `Backend/src/middleware/rateLimits.ts`.
+- Rate-limit public account endpoints (sign-in, sign-up, emails, link confirmations) and every AI endpoint with the limiters in `Backend/src/middleware/rateLimits.ts`.
 - Frontend sign-in gates and prompts only improve the experience; they never replace the backend check.
 - When the frontend asks a user to sign in, send them to the login page with the current page as `redirect`, built with `buildLoginPath(currentPath)` from `Frontend/src/front-end-helpers/auth-redirect.helpers.ts`.
 - After a successful sign-in (email or Google), return the user to that page. Pass every `redirect` value through `getSafeRedirectPath` (frontend and backend helpers) so only same-site paths are used and the app cannot be used as an open redirect.

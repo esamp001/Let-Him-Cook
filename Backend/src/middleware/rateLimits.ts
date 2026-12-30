@@ -22,3 +22,4 @@ export const signInRateLimit = createRateLimit(15, 10, 'Too many sign-in attempt
 export const signUpRateLimit = createRateLimit(60, 5, 'Too many accounts created from this network. Try again in an hour.');
 export const accountEmailRateLimit = createRateLimit(15, 5, 'Too many email requests. Try again in 15 minutes.');
 export const accountTokenRateLimit = createRateLimit(15, 20, 'Too many attempts. Try again in 15 minutes.');
+export const aiRateLimit = createRateLimit(15, 20, 'You have sent a lot of requests to the cooking assistant. Try again in 15 minutes.');

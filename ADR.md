@@ -488,3 +488,22 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 - The secret must match in Cloudflare and Nginx. Change both together.
 - The VPS address is public in DNS, but requests without the secret get `403`.
 - Steps are in the Deployment section of `README.md`.
+
+## ADR 0022: Limit AI requests for each visitor
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+**Context:** Signed-out visitors can chat, and nothing limited how often. Each request keeps the AI model busy, so one person could slow the app down for everyone.
+
+**Decision:** Allow 20 AI requests every 15 minutes for each IP address. Chat messages and recipe drafts share the count.
+
+**Alternatives considered:**
+
+- **Require sign-in for chat:** visitors could no longer try the app before creating an account.
+
+**Consequences:**
+
+- People on the same network share one limit.
+- Counts are kept in memory, so they start again when the backend restarts.
+- This does not limit how many requests the AI handles at the same time.

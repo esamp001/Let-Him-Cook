@@ -417,7 +417,12 @@ function App() {
           <Route path="/recipes" element={<Navigate to="/Recipes" replace />} />
           <Route
             path="/My-Recipes"
-            element={<MyRecipesPage onSelectRecipe={handleSelectPersonalRecipe} />}
+            element={
+              <MyRecipesPage
+                onSelectRecipe={handleSelectPersonalRecipe}
+                onExploreRecipes={handleViewAllRecipes}
+              />
+            }
           />
           <Route path="/my-recipes" element={<Navigate to="/My-Recipes" replace />} />
           <Route path="/Login" element={<LoginPage />} />

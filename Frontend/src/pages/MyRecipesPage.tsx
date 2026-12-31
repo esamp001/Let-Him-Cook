@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CheckOutlined, DeleteOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, DeleteOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Grid, List, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd';
 import { RecipeDraftEditor } from '../components/RecipeDraftEditor';
 import { RecipeImportForm } from '../components/RecipeImportForm';
@@ -35,6 +35,11 @@ const styles: Record<string, CSSProperties> = {
   container: {
     maxWidth: 960,
     margin: '0 auto'
+  },
+  backButton: {
+    marginBottom: 12,
+    paddingInline: 0,
+    fontWeight: 600
   },
   heading: {
     margin: '0 0 6px',
@@ -116,7 +121,7 @@ const recipeStatusDetails: Record<CommunityRecipeStatus, { label: string; color:
 
 const submittableStatuses: readonly CommunityRecipeStatus[] = ['private', 'rejected', 'unpublished'];
 
-const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
+const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
   const screens = Grid.useBreakpoint();
   const isCompact = !screens.md;
@@ -475,6 +480,14 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   return (
     <section style={styles.page}>
       <div style={styles.container}>
+        <Button
+          type="link"
+          icon={<ArrowLeftOutlined />}
+          onClick={onExploreRecipes}
+          style={styles.backButton}
+        >
+          Back to Explore recipes
+        </Button>
         <RecipeImportForm
           videoUrl={videoUrl}
           rawText={rawText}

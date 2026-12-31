@@ -1,8 +1,18 @@
 import type { LinkImportBlock } from '../types/interfaces/LinkImportBlock';
 import type { LinkImportUsage } from '../types/interfaces/LinkImportUsage';
 import type { RecipeDraft } from '../types/interfaces/RecipeDraft';
+import type { RecipeSource } from '../types/interfaces/RecipeSource';
 
 const missingQuantity = 'Not specified';
+
+export const emptyRecipeSource: RecipeSource = {
+  videoUrl: '',
+  rawText: '',
+  isSpokenText: false,
+  isTextFromVideo: false,
+  linkCover: null,
+  linkImport: null,
+};
 
 /**
  * Name: getLinkImportBlock.

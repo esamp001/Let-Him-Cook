@@ -15,6 +15,7 @@ import ModerationPage from './pages/ModerationPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import { buildLoginPath } from './front-end-helpers/auth-redirect.helpers';
+import { emptyRecipeSource } from './front-end-helpers/recipe-import.helpers';
 import { useCurrentUser } from './hooks/useCurrentUser';
 import { useShoppingList } from './hooks/useShoppingList';
 import type { CuisinePreference, FallbackChoice } from './types/ai';
@@ -24,6 +25,7 @@ import type { CookingConversation } from './types/interfaces/CookingConversation
 import type { CookingPlan } from './types/interfaces/CookingPlan';
 import type { FallbackOption } from './types/interfaces/FallbackOption';
 import type { Recipe } from './types/interfaces/Recipe';
+import type { RecipeSource } from './types/interfaces/RecipeSource';
 import type { ShoppingItem } from './types/interfaces/ShoppingItem';
 import type { AiChatResponse } from './types/interfaces/AiChatResponse';
 import type { AiRecipe } from './types/interfaces/AiRecipe';
@@ -89,6 +91,8 @@ function App() {
   const { shoppingList, addShoppingItems, toggleShoppingItem, deleteShoppingItem, clearShoppingList } = useShoppingList();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  // Kept here so leaving Add recipe does not lose text that used a link import.
+  const [recipeSource, setRecipeSource] = useState<RecipeSource>(emptyRecipeSource);
   const [aiRecipes, setAiRecipes] = useState<Recipe[] | null>(null);
 
   const [aiPreferences, setAiPreferences] = useState<string[]>([]);
@@ -141,6 +145,11 @@ function App() {
     };
 
     void loadConversations();
+  }, [userId]);
+
+  // Another user must not see this text.
+  useEffect(() => {
+    setRecipeSource(emptyRecipeSource);
   }, [userId]);
 
   // Save the open conversation to the account whenever it changes.
@@ -420,6 +429,8 @@ function App() {
             path="/My-Recipes"
             element={
               <MyRecipesPage
+                recipeSource={recipeSource}
+                onRecipeSourceChange={setRecipeSource}
                 onSelectRecipe={handleSelectPersonalRecipe}
                 onExploreRecipes={handleViewAllRecipes}
               />

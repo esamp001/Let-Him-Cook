@@ -8,7 +8,7 @@ import { SignInPrompt } from '../components/SignInPrompt';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
-import { clearMissingQuantities, getLinkImportBlock, getSavedQuantity } from '../front-end-helpers/recipe-import.helpers';
+import { clearMissingQuantities, emptyRecipeSource, getLinkImportBlock, getSavedQuantity } from '../front-end-helpers/recipe-import.helpers';
 import { getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useDraftPhoto } from '../hooks/useDraftPhoto';
@@ -17,7 +17,6 @@ import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeImportStage } from '../types/recipe';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { CommunityRecipe } from '../types/interfaces/CommunityRecipe';
-import type { LinkCover } from '../types/interfaces/LinkCover';
 import type { LinkImportResult } from '../types/interfaces/LinkImportResult';
 import type { LinkImportUsage } from '../types/interfaces/LinkImportUsage';
 import type { Recipe } from '../types/interfaces/Recipe';
@@ -121,25 +120,22 @@ const recipeStatusDetails: Record<CommunityRecipeStatus, { label: string; color:
 
 const submittableStatuses: readonly CommunityRecipeStatus[] = ['private', 'rejected', 'unpublished'];
 
-const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps) => {
+const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onExploreRecipes }: MyRecipesPageProps) => {
   const { currentUser, isLoadingUser } = useCurrentUser();
   const screens = Grid.useBreakpoint();
   const isCompact = !screens.md;
-  const [rawText, setRawText] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
+  const { videoUrl, rawText, isSpokenText, isTextFromVideo, linkCover, linkImport } = recipeSource;
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
-  // The cover stays with its video, so a draft made again from the same text gets it back.
-  const [linkCover, setLinkCover] = useState<LinkCover | null>(null);
   const { draftPhoto, setDraftPhoto } = useDraftPhoto();
   const { savePhoto } = useRecipePhotoRequests();
-  const [isSpokenText, setIsSpokenText] = useState(false);
-  const [isTextFromVideo, setIsTextFromVideo] = useState(false);
   const [isTextOpen, setIsTextOpen] = useState(false);
   // Undefined while loading, and null when the usage could not be loaded.
   const [linkImportUsage, setLinkImportUsage] = useState<LinkImportUsage | null | undefined>(undefined);
-  const [importStage, setImportStage] = useState<RecipeImportStage | null>(null);
-  const importController = useRef<AbortController | null>(null);
+  const [draftStage, setDraftStage] = useState<RecipeImportStage | null>(null);
+  const importStage = draftStage ?? (linkImport ? 'reading-link' : null);
+  const isReadingLink = Boolean(linkImport);
+  const draftController = useRef<AbortController | null>(null);
   const [myRecipes, setMyRecipes] = useState<CommunityRecipe[]>([]);
   const [isSavingRecipe, setIsSavingRecipe] = useState(false);
   const [busyRecipeId, setBusyRecipeId] = useState<string | null>(null);
@@ -190,16 +186,22 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
 
   useEffect(() => {
     setLinkImportUsage(undefined);
-    if (userId) void refreshLinkImportUsage();
-  }, [userId, refreshLinkImportUsage]);
+    if (userId && !isReadingLink) void refreshLinkImportUsage();
+  }, [userId, isReadingLink, refreshLinkImportUsage]);
 
-  const readRecipeFromLink = async (signal: AbortSignal) => {
+  // A draft only shows on this page, so leaving stops it. A link import keeps going, because it is already used.
+  useEffect(() => () => draftController.current?.abort(), []);
+
+  const readRecipeFromLink = async () => {
+    const newLinkImport = new AbortController();
+    onRecipeSourceChange((previousSource) => ({ ...previousSource, linkImport: newLinkImport }));
+
     try {
       const apiResponse = await fetch('/api/v1/recipe-imports/tiktok', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ videoUrl: videoUrl.trim() }),
-        signal,
+        signal: newLinkImport.signal,
       });
       const response = await apiResponse.json() as ApiResponse<LinkImportResult>;
 
@@ -207,30 +209,30 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
         throw new Error(response.error?.message ?? 'Unable to read the recipe from this link.');
       }
 
-      // The text stays on the page, so a failed draft can be tried again without another link import.
+      // The text is kept, so a failed draft can be tried again without another link import.
       const { importId, coverUrl, ...recipeText } = response.data;
       const cover = coverUrl ? { importId, previewUrl: coverUrl } : null;
-      setRawText(recipeText.rawText);
-      setIsSpokenText(recipeText.isSpokenText);
-      setIsTextFromVideo(true);
-      setLinkCover(cover);
+      // Signing out clears the running import, so its text never reaches the next user.
+      onRecipeSourceChange((previousSource) => previousSource.linkImport === newLinkImport
+        ? { ...previousSource, ...recipeText, isTextFromVideo: true, linkCover: cover }
+        : previousSource);
       return { recipeText, cover };
     } finally {
-      void refreshLinkImportUsage();
+      onRecipeSourceChange((previousSource) => previousSource.linkImport === newLinkImport ? { ...previousSource, linkImport: null } : previousSource);
     }
   };
 
   const createDraft = async () => {
     const controller = new AbortController();
-    importController.current = controller;
+    draftController.current = controller;
     const hasText = Boolean(rawText.trim());
     setSourceUrl(null);
-    setImportStage(hasText ? 'writing-draft' : 'reading-link');
+    setDraftStage(hasText ? 'writing-draft' : 'reading-link');
     window.scrollTo({ top: 0 });
 
     try {
-      const { recipeText, cover } = hasText ? { recipeText: { rawText, isSpokenText }, cover: linkCover } : await readRecipeFromLink(controller.signal);
-      setImportStage('writing-draft');
+      const { recipeText, cover } = hasText ? { recipeText: { rawText, isSpokenText }, cover: linkCover } : await readRecipeFromLink();
+      setDraftStage('writing-draft');
 
       const apiResponse = await fetch('/api/v1/ai/recipe-drafts', {
         method: 'POST',
@@ -251,7 +253,7 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
         toast.warning(response.data.importWarning, { duration: 6000 });
       }
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (error instanceof DOMException && error.name === 'AbortError') return;
 
       setIsTextOpen(true);
       toast.error(error instanceof DOMException && error.name === 'TimeoutError'
@@ -259,13 +261,14 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
         : error instanceof Error ? error.message : 'Unable to create a recipe draft.', { duration: 8000 });
     } finally {
       // A canceled import must not hide the progress of a newer one.
-      if (importController.current === controller) setImportStage(null);
+      if (draftController.current === controller) setDraftStage(null);
     }
   };
 
   const cancelImport = () => {
-    importController.current?.abort();
-    setImportStage(null);
+    linkImport?.abort();
+    draftController.current?.abort();
+    setDraftStage(null);
   };
 
   const discardDraft = () => {
@@ -276,20 +279,17 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
   };
 
   const changeRawText = (value: string) => {
-    setRawText(value);
-    setIsTextFromVideo(false);
-    if (!value.trim()) setIsSpokenText(false);
+    onRecipeSourceChange((previousSource) => ({ ...previousSource, rawText: value, isTextFromVideo: false, isSpokenText: previousSource.isSpokenText && Boolean(value.trim()) }));
   };
 
   const changeVideoUrl = (value: string) => {
-    // Text from one video must not be used for the next one.
-    if (isTextFromVideo) {
-      setRawText('');
-      setIsSpokenText(false);
-      setIsTextFromVideo(false);
-    }
-    setLinkCover(null);
-    setVideoUrl(value);
+    onRecipeSourceChange((previousSource) => ({
+      ...previousSource,
+      // Text from one video must not be used for the next one.
+      ...(previousSource.isTextFromVideo ? { rawText: '', isSpokenText: false, isTextFromVideo: false } : {}),
+      videoUrl: value,
+      linkCover: null,
+    }));
   };
 
   // The recipe is already saved here, so a photo that fails only shows a warning.
@@ -352,13 +352,9 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
       setMyRecipes((previousRecipes) => [recipe, ...previousRecipes]);
       setDraft(null);
       setDraftPhoto(null);
-      setLinkCover(null);
       setSourceUrl(null);
-      setRawText('');
-      setIsSpokenText(false);
-      setIsTextFromVideo(false);
       setIsTextOpen(false);
-      setVideoUrl('');
+      onRecipeSourceChange(emptyRecipeSource);
       window.scrollTo({ top: 0 });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to save this recipe.');
@@ -480,23 +476,14 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
   return (
     <section style={styles.page}>
       <div style={styles.container}>
-        <Popconfirm
-          title="Leave this page?"
-          description="The recipe text in the box will be lost."
-          okText="Leave"
-          cancelText="Stay"
-          disabled={!rawText.trim()}
-          onConfirm={onExploreRecipes}
+        <Button
+          type="link"
+          icon={<ArrowLeftOutlined />}
+          onClick={onExploreRecipes}
+          style={styles.backButton}
         >
-          <Button
-            type="link"
-            icon={<ArrowLeftOutlined />}
-            onClick={rawText.trim() ? undefined : onExploreRecipes}
-            style={styles.backButton}
-          >
-            Back to Explore recipes
-          </Button>
-        </Popconfirm>
+          Back to Explore recipes
+        </Button>
         <RecipeImportForm
           videoUrl={videoUrl}
           rawText={rawText}

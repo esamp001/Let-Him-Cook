@@ -1,7 +1,5 @@
 import 'dotenv/config';
 
-type AiProvider = 'ollama' | 'cloudflare';
-
 // Development-only default for the seeded admin account; change it with ADMIN_PASSWORD.
 export const defaultAdminPassword = 'Admin@12345';
 
@@ -15,31 +13,15 @@ const parsePort = (value: string | undefined) => {
   return port;
 };
 
-const parseAiProvider = (value: string | undefined): AiProvider => {
-  const provider = value?.trim() || 'ollama';
-
-  if (provider !== 'ollama' && provider !== 'cloudflare') {
-    throw new Error('AI_PROVIDER must be "ollama" or "cloudflare".');
-  }
-
-  return provider;
-};
-
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parsePort(process.env.PORT),
   databaseUrl: process.env.DATABASE_URL,
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
-  // Ollama runs on this computer. Cloudflare Workers AI is for servers too small to run a model.
-  aiProvider: parseAiProvider(process.env.AI_PROVIDER),
+  // Cloudflare Workers AI answers the chat and writes recipe drafts.
   cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? '',
   cloudflareAiToken: process.env.CLOUDFLARE_AI_TOKEN?.trim() ?? '',
   cloudflareAiModel: process.env.CLOUDFLARE_AI_MODEL?.trim() || '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
-  ollamaBaseUrl: process.env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434',
-  ollamaModel: process.env.OLLAMA_MODEL ?? 'qwen3:4b',
-  // Recipe imports are extraction work, so they can use a smaller local model.
-  // Leaving this unset keeps the existing model and behaviour unchanged.
-  ollamaImportModel: process.env.OLLAMA_IMPORT_MODEL ?? process.env.OLLAMA_MODEL ?? 'qwen3:4b',
   theMealDbBaseUrl: process.env.THEMEALDB_BASE_URL ?? 'https://www.themealdb.com/api/json/v1/1',
   // Reads recipe text from TikTok links. Leaving this empty turns link imports off.
   supadataApiKey: process.env.SUPADATA_API_KEY?.trim() ?? '',

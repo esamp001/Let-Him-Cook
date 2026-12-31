@@ -1,23 +1,3 @@
-import type { OllamaTimingPayload } from './interfaces/OllamaTimingPayload.js';
-
-/**
- * Name: logOllamaTiming.
- * Returns: Nothing.
- * Parameters: operation label and Ollama timing payload.
- * Description: Logs generation timing and token information when Ollama provides it.
- */
-export const logOllamaTiming = (operation: string, payload: OllamaTimingPayload) => {
-  if (payload.total_duration === undefined) return;
-
-  console.info('Ollama generation completed.', {
-    operation,
-    totalDurationMs: Math.round(payload.total_duration / 1_000_000),
-    loadDurationMs: payload.load_duration === undefined ? undefined : Math.round(payload.load_duration / 1_000_000),
-    promptTokens: payload.prompt_eval_count,
-    generatedTokens: payload.eval_count,
-  });
-};
-
 /**
  * Name: getRecipeCacheKey.
  * Returns: A normalized string cache key.

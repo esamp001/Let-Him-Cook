@@ -4,7 +4,7 @@ import { continueCookingConversation, createRecipeDraft, generateRecipes } from 
 
 export const aiRouter = Router();
 
-// All AI routes share one count, because each request keeps the local model busy.
+// All AI routes share one count, because each request uses the shared daily AI limit.
 aiRouter.use(aiRateLimit);
 
 aiRouter.post('/recipes', generateRecipes);

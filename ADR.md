@@ -83,7 +83,7 @@ This file records every feature and significant decision: what we chose, why, an
 
 ## ADR 0004: Run AI on self-hosted Ollama with Qwen3 4B
 
-**Status:** Superseded by ADR 0023 for the live site; still used for development  
+**Status:** Superseded by ADR 0023 for the live site and by ADR 0028 for development  
 **Date:** 2026-10-27
 
 **Context:** Early development needs an AI model without per-request quotas from a cloud provider.
@@ -510,7 +510,7 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 
 ## ADR 0023: Use Cloudflare Workers AI on the live site
 
-**Status:** Accepted  
+**Status:** Accepted; its choice between two providers is superseded by ADR 0028  
 **Date:** 2026-12-30
 
 **Context:** The live server has 1 GB of memory. `qwen3:4b` needs about 2.5 GB and `qwen3:1.7b` about 1.4 GB, so chat, Home search, and recipe drafts did not work there. The project must stay free.
@@ -645,3 +645,24 @@ This changes only the page. The import rules and limits in ADR 0017 stay the sam
 - Covers cost no extra Supadata credits, but use R2 storage.
 - A cover's address may expire if the user waits too long before saving. The recipe is then saved without a photo.
 - Covers stop appearing if Supadata stops returning them.
+
+## ADR 0028: Use Cloudflare Workers AI everywhere and remove Ollama
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** The live site used Cloudflare Workers AI while development used Ollama, so chat and recipe drafts behaved differently in each. The user asked for development to match the live site and for Ollama to be removed.
+
+**Decision:** Cloudflare Workers AI is the only AI provider. The Ollama client, its settings, and `AI_PROVIDER` are removed. The model and the checks from ADR 0023 stay the same.
+
+This also replaces the model choice in ADR 0017: captions and speech use the same Cloudflare model, and speech still gets more time.
+
+**Alternatives considered:**
+
+- **Keep Ollama as an option:** works offline and without a daily limit, but every AI change must be tested on two providers. In tests on 2026-12-30, its recipe drafts took 42 to 122 seconds and were less accurate, while Cloudflare's took 3 to 4 seconds.
+
+**Consequences:**
+
+- Development needs an internet connection, a Cloudflare account, and an API token.
+- Development and the live site share the free daily limit when they use the same account. A separate account avoids this.
+- Text used in development is sent to Cloudflare.

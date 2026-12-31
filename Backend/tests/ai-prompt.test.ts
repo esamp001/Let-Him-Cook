@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatExternalRecipeExplanation, hasNewPlanDetails } from '../src/back-end-helpers/ai-recipe.helpers.js';
-import { buildChatTurnPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt } from '../src/back-end-helpers/ollama-prompt.helpers.js';
+import { buildChatTurnPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt } from '../src/back-end-helpers/ai-prompt.helpers.js';
 import type { CookingPlan } from '../src/modules/ai/ai.types.js';
 import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalRecipe.js';
 

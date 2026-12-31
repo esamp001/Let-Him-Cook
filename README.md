@@ -462,7 +462,7 @@ ssh -i "$HOME\Downloads\ssh-key-2026-08-24.key" opc@lethimcook-api.duckdns.org
 ### 14.1 Prepare the VPS
 
 1. Get an address that points to the VPS IP address. A free DuckDNS name works. For a domain in Cloudflare DNS, set it to **DNS only**, because the normal proxy stops replies after 125 seconds.
-2. In Oracle, add ingress rules for TCP ports 80 and 443 to the subnet's security list. Keep 4000, 5432, and 11434 closed.
+2. In Oracle, add ingress rules for TCP ports 80 and 443 to the subnet's security list. Keep 4000 and 5432 closed.
 3. Open the same ports on the server, install Nginx and Certbot, and let Nginx reach the backend:
 
 ```bash
@@ -483,7 +483,7 @@ sudo -u postgres createuser --pwprompt lethimcook
 sudo -u postgres createdb --owner=lethimcook lethimcook
 ```
 
-Ollama does not fit on a 1 GB server, so the live site uses Cloudflare Workers AI. In the Cloudflare dashboard, open **Workers AI > Use REST API** and create an API token. Copy the token and the Account ID for the next step.
+Chat and recipe drafts use Cloudflare Workers AI. In the Cloudflare dashboard, open **Workers AI > Use REST API** and create an API token. Copy the token and the Account ID for the next step.
 
 ### 14.2 Start the backend
 
@@ -505,7 +505,6 @@ CORS_ORIGIN=https://app.example.com
 APP_URL=https://app.example.com
 GOOGLE_REDIRECT_URI=https://app.example.com/api/v1/auth/google/callback
 TRUST_PROXY_HOPS=1
-AI_PROVIDER=cloudflare
 CLOUDFLARE_ACCOUNT_ID=your account ID
 CLOUDFLARE_AI_TOKEN=your API token
 THEMEALDB_BASE_URL=https://www.themealdb.com/api/json/v1/1

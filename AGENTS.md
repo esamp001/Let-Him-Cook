@@ -187,27 +187,14 @@ Consider introducing background jobs, caching, or separate services only when ac
 
 ### MVP
 
-The live site uses **Cloudflare Workers AI**, because its server is too small to run a model (ADR 0023). Development may use **Ollama with Qwen3 4B**. `AI_PROVIDER` chooses between them. Qwen3 4B is an open-weight model that can run on the same development machine or VPS as the backend, avoiding per-request cloud-provider quotas during early development.
+The app uses **Cloudflare Workers AI** everywhere, in development and on the live site (ADR 0028). `CLOUDFLARE_AI_MODEL` chooses the model.
 
-- Keep the model provider entirely inside the AI module. `ai.client.ts` holds the AI features; `ollama.client.ts` and `cloudflare-ai.client.ts` only send requests. A new AI feature must use `generateStructuredResponse`, so it works with both.
+- Keep the model provider entirely inside the AI module. `ai.client.ts` holds the AI features; `cloudflare-ai.client.ts` only sends requests. A new AI feature must use `generateStructuredResponse`.
+- Development and the live site share one daily limit when they use the same Cloudflare account.
 - Cloudflare receives users' messages. Never send it account details, and never log or commit `CLOUDFLARE_AI_TOKEN`.
 - The Express controller must continue to call a provider-neutral function such as `generateRecipeSuggestions(message, cuisinePreference)`.
-- Keep Ollama private on `localhost:11434`; never expose its port directly to the public internet.
 - Validate every model response with the existing structured schema before returning it to the frontend.
 - Treat AI-generated recipes as suggestions. Recipe facts, ingredient comparisons, and shopping-list calculations remain application logic.
-
-A larger VPS may run everything, including the AI:
-
-```text
-Internet
-  -> Nginx / HTTPS
-  -> Express backend
-     -> PostgreSQL
-     -> Ollama on localhost:11434
-        -> Qwen3 4B
-```
-
-This setup is appropriate for development, a portfolio, or a low-traffic MVP. It should limit concurrent AI generations so that model inference does not starve the backend or database of CPU and memory.
 
 ### Deployment
 
@@ -218,20 +205,11 @@ This setup is appropriate for development, a portfolio, or a low-traffic MVP. It
 
 ### Future Scale
 
-When demand or response-time requirements grow, keep the backend API and AI module contract unchanged while moving inference to dedicated infrastructure:
+When demand grows beyond the free daily limit, keep the backend API and AI module contract unchanged:
 
-```text
-Nginx / load balancer
-  -> Express application instances
-  -> dedicated AI inference workers
-     -> GPU-hosted Qwen3 8B or larger model
-```
-
-- Start by moving Ollama to a separate, stronger host when the shared VPS is no longer sufficient.
-- Use GPU-backed inference and an inference server such as vLLM when concurrent throughput becomes important.
-- Add a queue, rate limiting, monitoring, and health checks before running multiple AI workers.
-- Scale horizontally by adding inference workers behind an internal load balancer.
-- Maintain PostgreSQL backups and keep PostgreSQL and AI worker ports private.
+- Move to a paid Cloudflare plan or another hosted model by changing only `cloudflare-ai.client.ts` and its settings.
+- Add a queue and monitoring before raising the AI rate limits.
+- Maintain PostgreSQL backups and keep the PostgreSQL port private.
 
 ## Backend Architecture Guidelines
 

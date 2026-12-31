@@ -4,7 +4,10 @@ import { env } from '../src/config/env.js';
 import { isAiError } from '../src/back-end-helpers/ai-error.helpers.js';
 import { resolveIngredientsToEnglish } from '../src/modules/ai/ai.client.js';
 
-env.aiProvider = 'ollama';
+env.cloudflareAccountId = 'test-account';
+env.cloudflareAiToken = 'test-token';
+
+const createReply = (content: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }] }), { status: 200 });
 
 test('ingredient resolver translates every supplied ingredient in one request', async () => {
   const originalFetch = globalThis.fetch;
@@ -12,9 +15,7 @@ test('ingredient resolver translates every supplied ingredient in one request', 
 
   globalThis.fetch = async () => {
     requestCount += 1;
-    return new Response(JSON.stringify({
-      response: JSON.stringify({ ingredients: ['eggplant', 'chicken', 'tomato'] }),
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return createReply({ ingredients: ['eggplant', 'chicken', 'tomato'] });
   };
 
   try {
@@ -30,9 +31,7 @@ test('ingredient resolver translates every supplied ingredient in one request', 
 test('ingredient resolver rejects a response that drops an ingredient', async () => {
   const originalFetch = globalThis.fetch;
 
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    response: JSON.stringify({ ingredients: ['eggplant', 'chicken'] }),
-  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () => createReply({ ingredients: ['eggplant', 'chicken'] });
 
   try {
     await assert.rejects(

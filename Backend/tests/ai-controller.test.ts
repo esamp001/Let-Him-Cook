@@ -5,7 +5,8 @@ import { env } from '../src/config/env.js';
 import { db } from '../src/database/knex.js';
 import { continueCookingConversation } from '../src/modules/ai/ai.controller.js';
 
-env.aiProvider = 'ollama';
+env.cloudflareAccountId = 'test-account';
+env.cloudflareAiToken = 'test-token';
 
 const communityRecipeId = '9b6c1c9e-6f55-4c1c-8d5a-0c1f6a1f0a11';
 const communityRows: Record<string, unknown[]> = {
@@ -31,8 +32,8 @@ Object.assign(db.client, {
 const tofuPlan = { ingredients: ['tofu'], cuisine: 'any', preferences: [] };
 const tofuMeal = { idMeal: '52814', strMeal: 'Ma Po Tofu', strArea: 'Chinese', strCategory: 'Beef', strInstructions: 'Cook the tofu.', strIngredient1: 'Tofu', strMeasure1: '450g' };
 
-// Runs the chat controller with queued Ollama responses and a fixed TheMealDB result.
-const runChat = async (body: unknown, ollamaResponses: unknown[], meals: unknown[] | null = null) => {
+// Runs the chat controller with queued AI replies and a fixed TheMealDB result.
+const runChat = async (body: unknown, aiReplies: unknown[], meals: unknown[] | null = null) => {
   const originalFetch = globalThis.fetch;
   const prompts: string[] = [];
   const mealDbPaths: string[] = [];
@@ -41,9 +42,9 @@ const runChat = async (body: unknown, ollamaResponses: unknown[], meals: unknown
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
 
-    if (url.pathname === '/api/generate') {
-      prompts.push(JSON.parse(String(init?.body)).prompt);
-      return new Response(JSON.stringify({ response: JSON.stringify(ollamaResponses[prompts.length - 1]) }), { status: 200 });
+    if (url.hostname === 'api.cloudflare.com') {
+      prompts.push(JSON.parse(String(init?.body)).messages[0].content);
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(aiReplies[prompts.length - 1]) }, finish_reason: 'stop' }] }), { status: 200 });
     }
 
     mealDbPaths.push(`${url.pathname}${url.search}`);

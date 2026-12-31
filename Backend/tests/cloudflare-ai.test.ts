@@ -8,7 +8,6 @@ import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolv
 import { continueCookingConversation, createRecipeDraft, generateRecipes } from '../src/modules/ai/ai.controller.js';
 import type { CookingPlan } from '../src/modules/ai/ai.types.js';
 
-env.aiProvider = 'cloudflare';
 env.cloudflareAccountId = 'test-account';
 env.cloudflareAiToken = 'test-token';
 

@@ -5,10 +5,10 @@ import type { AiGenerationReply } from './interfaces/AiGenerationReply.js';
 import type { AiGenerationRequest } from './interfaces/AiGenerationRequest.js';
 import type { CloudflareAiResponse } from './interfaces/CloudflareAiResponse.js';
 
-// Hosted models have room for long recipes, so they do not use the short limits of the local models.
+// Long recipes need more room than chat replies.
 const maxOutputTokens = 2_048;
 
-export const requestCloudflareAi = async ({ prompt, format, operation, options, timeoutMs }: AiGenerationRequest): Promise<AiGenerationReply> => {
+export const requestCloudflareAi = async ({ prompt, format, operation, temperature, timeoutMs }: AiGenerationRequest): Promise<AiGenerationReply> => {
   if (!env.cloudflareAccountId || !env.cloudflareAiToken) {
     console.error('Cloudflare AI needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN in Backend/.env.');
     throw createAiError('AI_UNAVAILABLE', 'Cloudflare AI is not set up.');
@@ -27,7 +27,7 @@ export const requestCloudflareAi = async ({ prompt, format, operation, options, 
         response_format: { type: 'json_schema', json_schema: { name: 'reply', schema: format } },
         // Thinking out loud first would make replies slower and use more of the daily limit.
         chat_template_kwargs: { enable_thinking: false },
-        temperature: options.temperature,
+        temperature,
         max_tokens: maxOutputTokens,
       }),
     });

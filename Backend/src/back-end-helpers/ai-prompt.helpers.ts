@@ -5,7 +5,7 @@ import type { ExternalRecipe } from '../modules/recipes/interfaces/ExternalRecip
  * Name: buildRecipeSuggestionPrompt.
  * Returns: A recipe-suggestion prompt string.
  * Parameters: user message and cuisine preference.
- * Description: Instructs Ollama to generate concise, structured recipe suggestions.
+ * Description: Instructs the AI to generate concise, structured recipe suggestions.
  */
 export const buildRecipeSuggestionPrompt = (message: string, cuisinePreference: CuisinePreference) => `
 You are Let Him Cook, an AI cooking assistant.
@@ -25,7 +25,7 @@ User message: ${message}
  * Name: buildExternalRecipeHighlightsPrompt.
  * Returns: An external-recipe highlights prompt string.
  * Parameters: cooking plan and available external recipes.
- * Description: Instructs Ollama to select the strongest supplied recipe matches by ID.
+ * Description: Instructs the AI to select the strongest supplied recipe matches by ID.
  */
 export const buildExternalRecipeHighlightsPrompt = (plan: CookingPlan, recipes: ExternalRecipe[]) => `
 You are Let Him Cook's recipe-match selector.
@@ -41,7 +41,7 @@ Recipe candidates: ${JSON.stringify(recipes.map((recipe) => ({ id: recipe.id, ti
  * Name: buildIngredientResolutionPrompt.
  * Returns: An ingredient-resolution prompt string.
  * Parameters: ingredient names extracted from the user's cooking plan.
- * Description: Instructs Ollama to translate every dynamic ingredient to a canonical English food name.
+ * Description: Instructs the AI to translate every dynamic ingredient to a canonical English food name.
  */
 export const buildIngredientResolutionPrompt = (ingredients: string[]) => `
 You are Let Him Cook's ingredient-language resolver.
@@ -57,7 +57,7 @@ Ingredients: ${JSON.stringify(ingredients)}
  * Name: buildRecipeDraftPrompt.
  * Returns: A recipe-draft extraction prompt string.
  * Parameters: raw recipe text from the user.
- * Description: Instructs Ollama to extract only stated recipe facts into a draft.
+ * Description: Instructs the AI to extract only stated recipe facts into a draft.
  */
 export const buildRecipeDraftPrompt = (rawText: string) => `
 You are Let Him Cook's private-recipe importer.
@@ -79,7 +79,7 @@ ${rawText}
  * Name: buildChatTurnPrompt.
  * Returns: A chat-turn prompt string.
  * Parameters: latest user message, current plan, recent messages, and the recipes currently shown to the user.
- * Description: Instructs Ollama to reply naturally, update the plan, and report whether the user asked for recipes.
+ * Description: Instructs the AI to reply naturally, update the plan, and report whether the user asked for recipes.
  */
 export const buildChatTurnPrompt = (message: string, plan: CookingPlan, history: ChatHistoryMessage[], shownRecipes: ExternalRecipe[]) => `
 You are Let Him Cook, a warm and friendly cooking assistant chatting with a home cook.

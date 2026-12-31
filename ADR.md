@@ -374,7 +374,7 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 
 ## ADR 0018: Let owners add a recipe photo by link or upload
 
-**Status:** Accepted; its storage part is superseded by ADR 0026  
+**Status:** Accepted; its storage part is superseded by ADR 0026, and its rejection of TikTok covers by ADR 0027  
 **Date:** 2026-12-29
 
 **Context:** Community recipes had a photo column but no way to fill it, so every user recipe showed "No photo available" or a stock photo of a different dish. The user asked for a photo link as the default, with upload as a second way.
@@ -558,7 +558,7 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 
 ## ADR 0025: Put the TikTok link first when adding a recipe
 
-**Status:** Accepted  
+**Status:** Accepted; its rejection of TikTok covers is superseded by ADR 0027  
 **Date:** 2026-12-30
 
 **Context:** My recipes showed an optional TikTok link above a large recipe text box. The user pasted only a link and was asked for a recipe description, because link imports were off and the page did not say so. The user asked for a page centered on pasting a TikTok link, and approved a clickable design before it was built.
@@ -614,3 +614,34 @@ This changes only the page. The import rules and limits in ADR 0017 stay the sam
 - Photos still pass through the server, so very high traffic would need another design.
 - Photo links can still disappear, and TikTok recipes still have no photo until the owner adds one.
 - There is no way to delete an account in the app yet. When one is added, it must also delete the account's photo files.
+
+## ADR 0027: Use the TikTok cover as the recipe photo
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** TikTok recipes have no photo until the owner opens the saved recipe and adds one. The user wants the TikTok cover added automatically, a way to change it on the Add recipe page, and the cover kept, with credit, when the recipe is published. TikTok's embed service returned no cover for two test videos. Supadata returns one in the reply the app already pays for; a test with one public video returned a 120 KB JPEG whose address lasted about two days.
+
+**Decision:** A recipe imported from a TikTok link starts with that video's cover as its photo. This replaces the rejection of TikTok covers in ADR 0018 and ADR 0025.
+
+- **Before saving:** "Check your recipe" shows the cover with **Change photo** and **Remove**. Changing it offers the same photo link and upload as the recipe page. Recipes from pasted text start without a photo and get **Add photo**.
+- **Keeping it:** the import saves the cover's address with the import record. When the recipe is saved, the server copies the picture to R2. Nothing is copied if the user changed or removed it.
+- **Opening the address safely:** the browser sends only the import's ID, and the import must belong to the user. The server opens only `https` addresses on TikTok's image servers, follows no redirects, stops after a few seconds, and accepts only JPEG, PNG, or WebP pictures of up to 2 MB. It still never opens a photo link that a user pastes.
+- **Credit:** while the photo is the TikTok cover, the recipe page shows "Photo: @creator on TikTok" with a link to the video. Changing the photo removes the credit.
+- **Publishing:** the permission check before submitting also mentions the cover. Moderators see the photo and credit.
+- **When it fails:** the recipe is still saved, and the page asks the user to add a photo.
+- **Existing recipes:** they do not change.
+
+**Alternatives considered:**
+
+- **The browser copies the cover:** works only if TikTok lets other websites read its pictures.
+- **Save only the cover's address:** the photo could disappear later.
+- **Show the cover only on private recipes:** safer for the creator's rights, but the user chose to publish it with credit.
+
+**Accepted risk:** the cover belongs to the creator, and credit is not permission. The owner can remove it and an admin can unpublish the recipe if the creator asks. Review this together with ADR 0017 before any public launch.
+
+**Consequences:**
+
+- Covers cost no extra Supadata credits, but use R2 storage.
+- A cover's address may expire if the user waits too long before saving. The recipe is then saved without a photo.
+- Covers stop appearing if Supadata stops returning them.

@@ -7,4 +7,6 @@ export interface RecipeFeedback {
   hasOpenReport: boolean;
   isOwner: boolean;
   status: CommunityRecipeStatus;
+  // The TikTok to credit while the photo is its cover.
+  coverSourceUrl: string | null;
 }

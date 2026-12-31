@@ -5,6 +5,7 @@ import { culinaryPalette } from '../theme/themeConfig';
 import type { RecipeCuisine } from '../types/recipe';
 import type { DraftIngredient } from '../types/interfaces/DraftIngredient';
 import type { RecipeDraftEditorProps } from '../types/interfaces/RecipeDraftEditorProps';
+import { DraftPhotoField } from './DraftPhotoField';
 
 const styles: Record<string, CSSProperties> = {
   panel: {
@@ -97,7 +98,7 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const RecipeDraftEditor = ({ draft, isSaving, isCompact, onChange, onSave, onDiscard }: RecipeDraftEditorProps) => {
+export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact, onChange, onPhotoChange, onSave, onDiscard }: RecipeDraftEditorProps) => {
   const missingAmounts = draft.ingredients.filter(({ name, quantity }) => name.trim() && !quantity.trim()).length;
 
   const updateIngredient = (index: number, changes: Partial<DraftIngredient>) => {
@@ -110,6 +111,12 @@ export const RecipeDraftEditor = ({ draft, isSaving, isCompact, onChange, onSave
 
   return (
     <section style={{ ...styles.panel, ...(isCompact ? styles.compactPanel : {}) }}>
+      <DraftPhotoField
+        photo={photo}
+        videoUrl={videoUrl}
+        title={draft.title}
+        onChange={onPhotoChange}
+      />
       <div style={styles.field}>
         <label htmlFor="recipe-title" style={styles.label}>Title</label>
         <Input

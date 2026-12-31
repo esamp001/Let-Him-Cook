@@ -20,6 +20,7 @@ export const communityRecipeColumns = [
   'community_recipes.description',
   'community_recipes.cuisine',
   'community_recipes.image_url',
+  'community_recipes.is_tiktok_cover',
   'community_recipes.source_url',
   'community_recipes.cooking_time_minutes',
   'community_recipes.difficulty',
@@ -127,7 +128,7 @@ export const submitRecipeForReview = async (recipeId: string, note: string): Pro
 };
 
 // fileKey is null when the owner uses a photo link instead of a file.
-export const saveRecipePhoto = async (recipeId: string, imageUrl: string, fileKey: string | null): Promise<SavedRecipePhoto> => {
+export const saveRecipePhoto = async (recipeId: string, imageUrl: string, fileKey: string | null, isTikTokCover: boolean): Promise<SavedRecipePhoto> => {
   return db.transaction(async (transaction) => {
     // Lock the recipe so a moderator's decision cannot change its status halfway through.
     const { status: currentStatus } = await transaction('community_recipes')
@@ -148,7 +149,7 @@ export const saveRecipePhoto = async (recipeId: string, imageUrl: string, fileKe
 
     await transaction('community_recipes')
       .where({ id: recipeId })
-      .update({ image_url: imageUrl, status, updatedAt: transaction.fn.now() });
+      .update({ image_url: imageUrl, is_tiktok_cover: isTikTokCover, status, updatedAt: transaction.fn.now() });
 
     if (status !== currentStatus) {
       await transaction('community_recipes').where({ id: recipeId }).update({ submitted_at: transaction.fn.now() });
@@ -164,7 +165,7 @@ export const deleteRecipePhoto = async (recipeId: string): Promise<string | null
     await transaction('community_recipes').select('id').where({ id: recipeId }).forUpdate();
     const oldFileKey = await findPhotoFileKey(transaction, recipeId);
     await transaction('recipe_photos').where({ recipe_id: recipeId }).delete();
-    await transaction('community_recipes').where({ id: recipeId }).update({ image_url: null, updatedAt: transaction.fn.now() });
+    await transaction('community_recipes').where({ id: recipeId }).update({ image_url: null, is_tiktok_cover: false, updatedAt: transaction.fn.now() });
 
     return oldFileKey;
   });
@@ -203,6 +204,7 @@ export const getRecipeFeedback = async (recipe: CommunityRecipeRow, userId: stri
     hasOpenReport: Boolean(openReport),
     isOwner: userId !== undefined && recipe.author_user_id === userId,
     status: recipe.status,
+    coverSourceUrl: recipe.is_tiktok_cover ? recipe.source_url : null,
   };
 };
 

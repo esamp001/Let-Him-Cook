@@ -3,6 +3,7 @@ import { BookOutlined, FlagOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Empty, Grid, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { RecipePhoto } from '../components/RecipePhoto';
+import { TikTokPhotoCredit } from '../components/TikTokPhotoCredit';
 import { SignInPrompt } from '../components/SignInPrompt';
 import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -299,6 +300,7 @@ const ModerationPage = () => {
               />
             </div>
           )}
+          {recipe.coverSourceUrl && <TikTokPhotoCredit videoUrl={recipe.coverSourceUrl} />}
           {recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) && (
             <p style={styles.meta}>
               From TikTok:{' '}

@@ -105,8 +105,9 @@ Page titles are not consistent yet; see section 8.
 ### Recipe photos
 
 - Always use `RecipePhoto`. When there is no photo, or a linked photo stops working, it shows "No photo available" on `photoPlaceholder`. Never show a stock photo for a recipe.
+- When the photo is a TikTok cover, show `TikTokPhotoCredit` ("Photo: @creator on TikTok") on the recipe page and the Moderation page.
 - Owners get **Add photo**, or **Change photo** and **Remove**, at the bottom right of the photo on the recipe page.
-- The photo window asks for a link first, then offers **Upload a photo** below an "or" divider. For a published recipe, it warns that a new photo sends the recipe back for review.
+- Add recipe and the recipe page share the same photo window, `RecipePhotoPicker`. It asks for a link first, then offers **Upload a photo** below an "or" divider. For a published recipe, it warns that a new photo sends the recipe back for review.
 
 ### TikTok video
 
@@ -137,7 +138,7 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
 | Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. The button to add ingredients to the shopping list stays at the bottom. |
-| Recipe photos | Community recipe details, owner only | Buttons on the photo open a window with a photo link field, then an upload button. When uploads are off or the storage is down, a message says so. Removing a photo asks for confirmation. |
+| Recipe photos | Add recipe, before saving; community recipe details, owner only | "Check your recipe" starts with a small photo and its buttons. A TikTok import fills it with the video's cover and names the creator. If the photo cannot be added, the recipe is still saved and a warning says so. On the recipe page, buttons on the photo open a window with a photo link field, then an upload button. When uploads are off or the storage is down, a message says so. Removing a photo asks for confirmation. |
 | Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
 | My recipes | Account menu | Starts with one TikTok link field, a **Paste** button, and **Get the recipe**, beside a portrait video panel. **Paste recipe text instead** opens the text box. The page shows how many link imports are left. When a link cannot be read, a notice says why (none left, email not confirmed, or not available) and the text box opens. While it works, two steps, the time passed, and **Cancel** show beside the video. The draft then opens beside the video, which keeps playing, with the text from the video below it. Missing amounts are empty with a dashed border and a count above them; they are saved as "Not specified". Ingredients and steps can be added and removed. Steps stay empty when the text has none. If a draft fails, the text stays in the box, so trying again does not use another link import. Drafts share the limit of 20 AI requests in 15 minutes with the chat; after that, a message asks the user to try again later. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |
 | Shopping list | Shopping List | One card of checkable items. Checked items are crossed out. Clearing the list asks for confirmation. |

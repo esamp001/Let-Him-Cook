@@ -1,14 +1,17 @@
-import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { canSubmitForReview, canViewRecipe, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
 import { isPhotoStorageError, type PhotoStorageErrorCode } from '../../back-end-helpers/photo-storage-error.helpers.js';
-import { buildPhotoFileKey, buildRecipePhotoUrl, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
+import { getPhotoType, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
 import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, deleteRecipePhoto, findRecipeRow, findUploadedPhoto, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, saveRecipePhoto, submitRecipeForReview } from './community.repository.js';
-import { createCommunityRecipeSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
+import { createCommunityRecipeSchema, recipeCoverRequestSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
+import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
 import type { SavedRecipePhoto } from './interfaces/SavedRecipePhoto.js';
-import { deletePhotoFile, readPhotoFile, savePhotoFile } from './photo-storage.client.js';
+import { findLinkImportCover } from '../recipe-imports/recipe-import.repository.js';
+import { deletePhotoFile, readPhotoFile } from './photo-storage.client.js';
+import { storeRecipePhoto } from './store-photo.workflow.js';
+import { readTikTokCover } from './tiktok-cover.client.js';
 
 const photoStorageMessages: Record<PhotoStorageErrorCode, string> = {
   PHOTO_STORAGE_OFF: 'Photo uploads are turned off. Use a photo link instead.',
@@ -226,7 +229,7 @@ export const savePhotoLink: RequestHandler = async (request, response, next) => 
       return;
     }
 
-    savedPhoto = await saveRecipePhoto(recipeId, photoUrl, null);
+    savedPhoto = await saveRecipePhoto(recipeId, photoUrl, null, false);
     if (savedPhoto.oldFileKey) await deletePhotoFile(savedPhoto.oldFileKey);
 
     response.status(200).json({ data: savedPhoto.photoResult });
@@ -263,9 +266,7 @@ export const uploadPhoto: RequestHandler = async (request, response, next) => {
 
   const { recipeId } = parsedParams.data;
 
-  let savedPhoto: SavedRecipePhoto;
-  // A new file that no recipe uses yet. It is deleted when saving the recipe fails.
-  let unusedFileKey: string | null = null;
+  let photoResult: RecipePhotoResult;
 
   try {
     const recipe = await findRecipeRow(recipeId);
@@ -275,21 +276,79 @@ export const uploadPhoto: RequestHandler = async (request, response, next) => {
       return;
     }
 
-    const versionId = randomUUID();
-    const fileKey = buildPhotoFileKey(recipeId, versionId);
-    await savePhotoFile(fileKey, uploadedPhoto);
-    unusedFileKey = fileKey;
+    photoResult = await storeRecipePhoto(recipeId, uploadedPhoto, false);
 
-    savedPhoto = await saveRecipePhoto(recipeId, buildRecipePhotoUrl(recipeId, versionId), fileKey);
-    unusedFileKey = null;
-    if (savedPhoto.oldFileKey) await deletePhotoFile(savedPhoto.oldFileKey);
-
-    response.status(200).json({ data: savedPhoto.photoResult });
+    response.status(200).json({ data: photoResult });
   } catch (error) {
-    if (unusedFileKey) await deletePhotoFile(unusedFileKey);
-
     if (isPhotoStorageError(error)) {
       console.error(`Photo upload failed: ${error.message}`);
+      response.status(503).json({ error: { code: error.code, message: photoStorageMessages[error.code] } });
+      return;
+    }
+
+    next(error);
+  }
+};
+
+export const saveTikTokCover: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+
+  if (!authUser) {
+    throw new Error('saveTikTokCover must run after requireAuth.');
+  }
+
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const parsedRequest = recipeCoverRequestSchema.safeParse(request.body);
+
+  if (!parsedRequest.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'The TikTok import is not valid.',
+      },
+    });
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+  const { importId } = parsedRequest.data;
+
+  let photoResult: RecipePhotoResult;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+
+    if (!recipe || recipe.author_user_id !== authUser.id) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    // The address comes from the user's own import of the same video, never from the request.
+    const coverUrl = recipe.source_url && await findLinkImportCover(importId, authUser.id, recipe.source_url);
+    const cover = coverUrl ? await readTikTokCover(coverUrl) : undefined;
+
+    if (!cover) {
+      response.status(422).json({
+        error: {
+          code: 'COVER_NOT_AVAILABLE',
+          message: 'The TikTok cover could not be copied.',
+        },
+      });
+      return;
+    }
+
+    photoResult = await storeRecipePhoto(recipeId, cover, true);
+
+    response.status(200).json({ data: photoResult });
+  } catch (error) {
+    if (isPhotoStorageError(error)) {
+      console.error(`TikTok cover was not saved: ${error.message}`);
       response.status(503).json({ error: { code: error.code, message: photoStorageMessages[error.code] } });
       return;
     }
@@ -354,7 +413,7 @@ export const getPhoto: RequestHandler = async (request, response, next) => {
     }
 
     // Shared caches must not keep a photo that may belong to a private recipe.
-    response.set('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(photo);
+    response.set('Cache-Control', 'private, max-age=86400').type(getPhotoType(photo) ?? 'application/octet-stream').send(photo);
   } catch (error) {
     if (isPhotoStorageError(error)) {
       console.error(`Photo could not be loaded: ${error.message}`);

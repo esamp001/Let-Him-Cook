@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, ClockCircleOutlined, FireOutlined, HeartOutlined, He
 import { CommunityFeedback } from '../components/CommunityFeedback';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { RecipePhotoEditor } from '../components/RecipePhotoEditor';
+import { TikTokPhotoCredit } from '../components/TikTokPhotoCredit';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
@@ -257,7 +258,7 @@ const RecipeDetailPage = ({
 
   const handlePhotoChange = (photo: RecipePhotoResult) => {
     setImageUrl(photo.imageUrl);
-    if (feedback) setFeedback({ ...feedback, status: photo.status });
+    if (feedback) setFeedback({ ...feedback, status: photo.status, coverSourceUrl: null });
     onPhotoChange();
   };
 
@@ -315,6 +316,7 @@ const RecipeDetailPage = ({
 
       {/* Header Info */}
       <div style={styles.header}>
+        {feedback?.coverSourceUrl && <TikTokPhotoCredit videoUrl={feedback.coverSourceUrl} />}
         {recipe.source && <p style={{ margin: '0 0 8px', color: culinaryPalette.textMuted, fontSize: 13 }}>{recipe.source === 'themealdb' ? 'Source: TheMealDB' : recipe.source === 'community' ? 'Community recipe' : 'AI-generated suggestion'}</p>}
         <div style={styles.titleRow}>
           <h1 style={styles.title}>{recipe.title}</h1>

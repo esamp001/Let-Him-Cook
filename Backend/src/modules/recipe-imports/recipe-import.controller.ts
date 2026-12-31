@@ -3,7 +3,7 @@ import { countCookingVerbs, getMonthStart, getSpeechCredits, hasRecipeText, remo
 import { isSupadataError, type SupadataErrorCode } from '../../back-end-helpers/supadata-error.helpers.js';
 import { env } from '../../config/env.js';
 import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
-import { countLinkImports, deleteLinkImport, saveLinkImportCredits, startLinkImport } from './recipe-import.repository.js';
+import { countLinkImports, deleteLinkImport, saveLinkImportCover, saveLinkImportCredits, startLinkImport } from './recipe-import.repository.js';
 import { tikTokImportRequestSchema } from './recipe-import.schemas.js';
 import { getTikTokCaption, getTikTokSpeech } from './supadata.client.js';
 
@@ -88,9 +88,11 @@ export const importTikTokRecipeText: RequestHandler = async (request, response, 
       return;
     }
 
-    const { text, durationSeconds } = await getTikTokCaption(sourceUrl);
+    const { text, durationSeconds, coverUrl } = await getTikTokCaption(sourceUrl);
     creditsUsed = captionCredits;
     await saveLinkImportCredits(importId, authUser.id, creditsUsed);
+
+    if (coverUrl) await saveLinkImportCover(importId, authUser.id, coverUrl);
 
     const caption = removeHashtags(text);
     const isTooLong = durationSeconds !== null && durationSeconds > maxSpeechSeconds;
@@ -117,7 +119,7 @@ export const importTikTokRecipeText: RequestHandler = async (request, response, 
 
     rawText = `${caption}\n\n${speech}`.trim().slice(0, maxRecipeTextLength);
 
-    response.status(200).json({ data: { rawText, isSpokenText: Boolean(speech) } });
+    response.status(200).json({ data: { rawText, isSpokenText: Boolean(speech), importId, coverUrl } });
   } catch (error) {
     if (!isSupadataError(error)) {
       next(error);

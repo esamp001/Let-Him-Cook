@@ -32,6 +32,10 @@ export const recipePhotoLinkRequestSchema = z.object({
   photoUrl: z.string().trim().max(2_048).url().startsWith('https://'),
 });
 
+export const recipeCoverRequestSchema = z.object({
+  importId: z.string().uuid(),
+});
+
 export const recipeReactionRequestSchema = z.object({
   reaction: recipeReactionSchema,
 });

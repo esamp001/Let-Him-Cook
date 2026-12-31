@@ -1,4 +1,19 @@
 const tikTokHosts: readonly string[] = ['www.tiktok.com', 'tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'];
+const tikTokImageDomains: readonly string[] = ['.tiktokcdn.com', '.tiktokcdn-us.com', '.tiktokcdn-eu.com'];
+
+/**
+ * Name: isTikTokImageUrl.
+ * Returns: True when the text is an https address on one of TikTok's image servers.
+ * Parameters: value, the address to check.
+ * Description: Stops the server from opening any other address when it copies a cover.
+ */
+export const isTikTokImageUrl = (value: string): boolean => {
+  if (!URL.canParse(value)) return false;
+
+  const { protocol, hostname, port, username, password } = new URL(value);
+
+  return protocol === 'https:' && tikTokImageDomains.some((domain) => hostname.endsWith(domain)) && !port && !username && !password;
+};
 
 /**
  * Name: isTikTokUrl.

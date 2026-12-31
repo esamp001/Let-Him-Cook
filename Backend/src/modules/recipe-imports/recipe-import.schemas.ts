@@ -8,7 +8,7 @@ export const tikTokImportRequestSchema = z.object({
 export const supadataMetadataSchema = z.object({
   title: z.string().nullish(),
   description: z.string().nullish(),
-  media: z.object({ duration: z.number().nonnegative().nullish() }).nullish(),
+  media: z.object({ duration: z.number().nonnegative().nullish(), thumbnailUrl: z.string().nullish() }).nullish(),
 });
 
 // Speech arrives directly, or as a job that is checked until it finishes. A video without speech has an empty list.

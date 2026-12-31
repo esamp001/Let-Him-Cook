@@ -53,7 +53,7 @@ test('credits and the monthly reset are calculated', () => {
 
 test('the caption and video length are read from Supadata', async () => {
   await withResponses([Response.json({ title: null, description: 'Adobo', media: { duration: 60 } })], async (requestedUrls) => {
-    assert.deepEqual(await getTikTokCaption(videoUrl), { text: 'Adobo', durationSeconds: 60 });
+    assert.deepEqual(await getTikTokCaption(videoUrl), { text: 'Adobo', durationSeconds: 60, coverUrl: null });
     assert.equal(new URL(requestedUrls[0]).searchParams.get('url'), videoUrl);
   });
 });

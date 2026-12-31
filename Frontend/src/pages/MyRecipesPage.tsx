@@ -11,10 +11,13 @@ import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
 import { clearMissingQuantities, getLinkImportBlock, getSavedQuantity } from '../front-end-helpers/recipe-import.helpers';
 import { getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useDraftPhoto } from '../hooks/useDraftPhoto';
+import { useRecipePhotoRequests } from '../hooks/useRecipePhotoRequests';
 import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeImportStage } from '../types/recipe';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { CommunityRecipe } from '../types/interfaces/CommunityRecipe';
+import type { LinkCover } from '../types/interfaces/LinkCover';
 import type { LinkImportResult } from '../types/interfaces/LinkImportResult';
 import type { LinkImportUsage } from '../types/interfaces/LinkImportUsage';
 import type { Recipe } from '../types/interfaces/Recipe';
@@ -121,6 +124,10 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
   const [videoUrl, setVideoUrl] = useState('');
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
+  // The cover stays with its video, so a draft made again from the same text gets it back.
+  const [linkCover, setLinkCover] = useState<LinkCover | null>(null);
+  const { draftPhoto, setDraftPhoto } = useDraftPhoto();
+  const { savePhoto } = useRecipePhotoRequests();
   const [isSpokenText, setIsSpokenText] = useState(false);
   const [isTextFromVideo, setIsTextFromVideo] = useState(false);
   const [isTextOpen, setIsTextOpen] = useState(false);
@@ -181,7 +188,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     if (userId) void refreshLinkImportUsage();
   }, [userId, refreshLinkImportUsage]);
 
-  const readRecipeFromLink = async (signal: AbortSignal): Promise<LinkImportResult> => {
+  const readRecipeFromLink = async (signal: AbortSignal) => {
     try {
       const apiResponse = await fetch('/api/v1/recipe-imports/tiktok', {
         method: 'POST',
@@ -196,10 +203,13 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       }
 
       // The text stays on the page, so a failed draft can be tried again without another link import.
-      setRawText(response.data.rawText);
-      setIsSpokenText(response.data.isSpokenText);
+      const { importId, coverUrl, ...recipeText } = response.data;
+      const cover = coverUrl ? { importId, previewUrl: coverUrl } : null;
+      setRawText(recipeText.rawText);
+      setIsSpokenText(recipeText.isSpokenText);
       setIsTextFromVideo(true);
-      return response.data;
+      setLinkCover(cover);
+      return { recipeText, cover };
     } finally {
       void refreshLinkImportUsage();
     }
@@ -214,7 +224,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
     window.scrollTo({ top: 0 });
 
     try {
-      const recipeText = hasText ? { rawText, isSpokenText } : await readRecipeFromLink(controller.signal);
+      const { recipeText, cover } = hasText ? { recipeText: { rawText, isSpokenText }, cover: linkCover } : await readRecipeFromLink(controller.signal);
       setImportStage('writing-draft');
 
       const apiResponse = await fetch('/api/v1/ai/recipe-drafts', {
@@ -231,6 +241,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
       setDraft(clearMissingQuantities(response.data.draft));
       setSourceUrl(response.data.sourceUrl);
+      setDraftPhoto(cover && { kind: 'tiktok', ...cover });
       if (response.data.importWarning) {
         toast.warning(response.data.importWarning, { duration: 6000 });
       }
@@ -254,6 +265,7 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
 
   const discardDraft = () => {
     setDraft(null);
+    setDraftPhoto(null);
     setSourceUrl(null);
     window.scrollTo({ top: 0 });
   };
@@ -271,7 +283,26 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
       setIsSpokenText(false);
       setIsTextFromVideo(false);
     }
+    setLinkCover(null);
     setVideoUrl(value);
+  };
+
+  // The recipe is already saved here, so a photo that fails only shows a warning.
+  const addDraftPhoto = async (recipe: CommunityRecipe): Promise<CommunityRecipe> => {
+    if (!draftPhoto) {
+      toast.success(`${recipe.title} was saved privately to My recipes. Open it to add a photo.`);
+      return recipe;
+    }
+
+    try {
+      const { imageUrl, status } = await savePhoto(recipe.recipeId, draftPhoto);
+      toast.success(`${recipe.title} was saved privately to My recipes.`);
+      return { ...recipe, imageUrl, status, coverSourceUrl: draftPhoto.kind === 'tiktok' ? recipe.sourceUrl : null };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'The photo could not be added.';
+      toast.warning(`${recipe.title} was saved, but without its photo. ${reason} Open the recipe to add one.`, { duration: 8000 });
+      return recipe;
+    }
   };
 
   const saveRecipe = async () => {
@@ -312,10 +343,11 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
         throw new Error(response.error?.message ?? 'Unable to save this recipe.');
       }
 
-      const { recipe } = response.data;
+      const recipe = await addDraftPhoto(response.data.recipe);
       setMyRecipes((previousRecipes) => [recipe, ...previousRecipes]);
-      toast.success(`${recipe.title} was saved privately to My recipes. Open it to add a photo.`);
       setDraft(null);
+      setDraftPhoto(null);
+      setLinkCover(null);
       setSourceUrl(null);
       setRawText('');
       setIsSpokenText(false);
@@ -417,9 +449,12 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
               {draft ? (
                 <RecipeDraftEditor
                   draft={draft}
+                  photo={draftPhoto}
+                  videoUrl={sourceUrl}
                   isSaving={isSavingRecipe}
                   isCompact={isCompact}
                   onChange={(changes) => setDraft((previousDraft) => previousDraft && { ...previousDraft, ...changes })}
+                  onPhotoChange={setDraftPhoto}
                   onSave={saveRecipe}
                   onDiscard={discardDraft}
                 />
@@ -474,7 +509,9 @@ const MyRecipesPage = ({ onSelectRecipe }: MyRecipesPageProps) => {
                       >
                         <Popconfirm
                           title="Can you share this recipe?"
-                          description="Submit it only if the TikTok recipe is yours or you have the creator's permission."
+                          description={recipe.coverSourceUrl
+                            ? 'Submit it only if the TikTok recipe and its cover photo are yours, or you have the creator\'s permission.'
+                            : 'Submit it only if the TikTok recipe is yours or you have the creator\'s permission.'}
                           okText="Yes, submit"
                           disabled={!recipe.sourceUrl || !currentUser?.emailVerified}
                           onConfirm={() => submitForReview(recipe)}

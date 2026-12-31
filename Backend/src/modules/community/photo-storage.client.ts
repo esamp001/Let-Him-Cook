@@ -1,6 +1,7 @@
 import { AwsV4Signer } from 'aws4fetch';
-import { env } from '../../config/env.js';
 import { createPhotoStorageError } from '../../back-end-helpers/photo-storage-error.helpers.js';
+import { getPhotoType } from '../../back-end-helpers/recipe-photo.helpers.js';
+import { env } from '../../config/env.js';
 
 const requestTimeoutMs = 20_000;
 
@@ -15,7 +16,7 @@ const requestR2 = async (method: 'GET' | 'PUT' | 'DELETE', fileKey: string, phot
   const { url, headers } = await new AwsV4Signer({
     method,
     url: `https://${r2AccountId}.r2.cloudflarestorage.com/${r2Bucket}/${fileKey}`,
-    headers: photo ? { 'Content-Type': 'image/jpeg' } : {},
+    headers: photo ? { 'Content-Type': getPhotoType(photo) ?? 'application/octet-stream' } : {},
     accessKeyId: r2AccessKeyId,
     secretAccessKey: r2SecretAccessKey,
     service: 's3',

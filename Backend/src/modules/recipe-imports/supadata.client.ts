@@ -1,6 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { env } from '../../config/env.js';
 import { createSupadataError } from '../../back-end-helpers/supadata-error.helpers.js';
+import { isTikTokImageUrl } from '../../back-end-helpers/tiktok.helpers.js';
 import { supadataMetadataSchema, supadataTranscriptSchema } from './recipe-import.schemas.js';
 import type { TikTokCaption } from './interfaces/TikTokCaption.js';
 
@@ -8,6 +9,7 @@ const supadataBaseUrl = 'https://api.supadata.ai/v1/';
 const requestTimeoutMs = 60_000;
 const speechTimeoutMs = 120_000;
 const jobCheckDelayMs = 2_000;
+const maxCoverUrlLength = 2_048;
 
 const requestSupadata = async (path: string, params: Record<string, string> = {}): Promise<unknown> => {
   const url = new URL(path, supadataBaseUrl);
@@ -33,7 +35,9 @@ const requestSupadata = async (path: string, params: Record<string, string> = {}
 export const getTikTokCaption = async (videoUrl: string): Promise<TikTokCaption> => {
   const { title, description, media } = supadataMetadataSchema.parse(await requestSupadata('metadata', { url: videoUrl }));
 
-  return { text: description || title || '', durationSeconds: media?.duration ?? null };
+  const coverUrl = media?.thumbnailUrl;
+
+  return { text: description || title || '', durationSeconds: media?.duration ?? null, coverUrl: coverUrl && coverUrl.length <= maxCoverUrlLength && isTikTokImageUrl(coverUrl) ? coverUrl : null };
 };
 
 // AI speech-to-text set to Filipino keeps Taglish readable; the default returns English subtitles that lose the meaning.

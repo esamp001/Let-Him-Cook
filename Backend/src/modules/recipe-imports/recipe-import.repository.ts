@@ -35,6 +35,20 @@ export const saveLinkImportCredits = async (importId: string, userId: string, cr
     .update({ credits_used: creditsUsed, updatedAt: db.fn.now() });
 };
 
+export const saveLinkImportCover = async (importId: string, userId: string, coverUrl: string): Promise<void> => {
+  await db('recipe_link_imports')
+    .where({ id: importId, user_id: userId })
+    .update({ cover_url: coverUrl, updatedAt: db.fn.now() });
+};
+
+export const findLinkImportCover = async (importId: string, userId: string, sourceUrl: string): Promise<string | null> => {
+  const linkImport = await db('recipe_link_imports')
+    .where({ id: importId, user_id: userId, source_url: sourceUrl })
+    .first<{ cover_url: string | null } | undefined>('cover_url');
+
+  return linkImport?.cover_url ?? null;
+};
+
 export const deleteLinkImport = async (importId: string, userId: string): Promise<void> => {
   await db('recipe_link_imports').where({ id: importId, user_id: userId }).delete();
 };

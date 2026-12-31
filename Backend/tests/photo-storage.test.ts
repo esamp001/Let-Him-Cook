@@ -34,7 +34,7 @@ test('a photo is saved in the bucket with a signed request', async () => {
 
   assert.equal(requests.length, 1);
   assert.equal(requests[0].method, 'PUT');
-  assert.equal(requests[0].url, 'https://test-account.r2.cloudflarestorage.com/test-bucket/recipes/recipe-1/version-1.jpg');
+  assert.equal(requests[0].url, 'https://test-account.r2.cloudflarestorage.com/test-bucket/recipes/recipe-1/version-1');
   assert.match(requests[0].authorization ?? '', /^AWS4-HMAC-SHA256 Credential=test-key\/\d{8}\/auto\/s3\/aws4_request/);
   assert.deepEqual(Buffer.from(requests[0].body as Uint8Array), photo);
 });

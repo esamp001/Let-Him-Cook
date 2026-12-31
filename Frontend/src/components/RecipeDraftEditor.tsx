@@ -115,6 +115,7 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
         photo={photo}
         videoUrl={videoUrl}
         title={draft.title}
+        isDisabled={isSaving}
         onChange={onPhotoChange}
       />
       <div style={styles.field}>

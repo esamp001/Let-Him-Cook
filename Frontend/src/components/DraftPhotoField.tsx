@@ -37,7 +37,7 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const DraftPhotoField = ({ photo, videoUrl, title, onChange }: DraftPhotoFieldProps) => {
+export const DraftPhotoField = ({ photo, videoUrl, title, isDisabled, onChange }: DraftPhotoFieldProps) => {
   const handle = videoUrl && getTikTokHandle(videoUrl);
   const coverNote = handle ? `TikTok cover by ${handle}. The recipe will give them credit.` : 'TikTok cover. The recipe will link to the video.';
 
@@ -54,6 +54,7 @@ export const DraftPhotoField = ({ photo, videoUrl, title, onChange }: DraftPhoto
         <p style={styles.note}>{photo?.kind === 'tiktok' ? coverNote : photo ? 'Your photo.' : 'Optional. You can also add one later.'}</p>
         <RecipePhotoPicker
           hasPhoto={Boolean(photo)}
+          isDisabled={isDisabled}
           onChoose={onChange}
           onRemove={() => onChange(null)}
         />

@@ -23,7 +23,7 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const RecipePhotoPicker = ({ hasPhoto, isPublished = false, onChoose, onRemove }: RecipePhotoPickerProps) => {
+export const RecipePhotoPicker = ({ hasPhoto, isPublished = false, isDisabled = false, onChoose, onRemove }: RecipePhotoPickerProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [photoUrl, setPhotoUrl] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -87,7 +87,7 @@ export const RecipePhotoPicker = ({ hasPhoto, isPublished = false, onChoose, onR
       <Space wrap>
         <Button
           icon={<CameraOutlined />}
-          disabled={isSaving}
+          disabled={isSaving || isDisabled}
           onClick={() => setIsOpen(true)}
         >
           {hasPhoto ? 'Change photo' : 'Add photo'}
@@ -101,7 +101,7 @@ export const RecipePhotoPicker = ({ hasPhoto, isPublished = false, onChoose, onR
             <Button
               danger
               icon={<DeleteOutlined />}
-              disabled={isSaving}
+              disabled={isSaving || isDisabled}
             >
               Remove
             </Button>

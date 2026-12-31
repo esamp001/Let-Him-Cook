@@ -693,3 +693,24 @@ This also replaces the model choice in ADR 0017: captions and speech use the sam
 - Cards with neither tag have a title that sits higher than its neighbors.
 - Recipes saved before this change show their video only after they are saved again.
 - Videos belong to YouTube creators and can be removed at any time; the app does not check them.
+
+## ADR 0030: Sort Explore recipes by most saved
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** Explore recipes was always in A to Z order. Each card shows how many people saved the recipe, so the order looked like it followed the saves when it did not.
+
+**Decision:** Add a **Sort by** menu to Explore recipes with **Most saved**, the default, and **A to Z**. Recipes with the same number of saves stay in A to Z order. The backend sorts the whole filtered list before splitting it into pages.
+
+**Alternatives considered:**
+
+- **Keep only A to Z:** the user wanted the most-saved recipes first.
+- **Sort in the browser:** would order only the 12 recipes on the current page.
+- **Add a Newest option:** would help new community recipes get noticed; left for later.
+
+**Consequences:**
+
+- No database migration is needed; the order uses the public save counts from ADR 0015.
+- Popular recipes stay at the top and may collect even more saves, so new community recipes are harder to find.
+- Chat results are still ranked by ingredients first (ADR 0005).

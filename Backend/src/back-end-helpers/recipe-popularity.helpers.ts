@@ -12,15 +12,23 @@ const stapleShare = 0.05;
 export const getCanonicalRecipeKey = (recipeKey: string): string => /^[0-9]+$/.test(recipeKey) ? `themealdb:${recipeKey}` : recipeKey;
 
 /**
+ * Name: sortByMostSaved.
+ * Returns: A new list with the most-saved recipes first.
+ * Parameters: Catalog recipes and save counts by canonical recipe key.
+ * Description: Sorts by saves, then title, so recipes with the same number of saves stay in A to Z order.
+ */
+export const sortByMostSaved = (recipes: BrowseRecipe[], saveCounts: Record<string, number>): BrowseRecipe[] => (
+  [...recipes].sort((first, second) => (saveCounts[second.id] ?? 0) - (saveCounts[first.id] ?? 0) || first.title.localeCompare(second.title))
+);
+
+/**
  * Name: getPopularRecipes.
  * Returns: The most-saved recipes, up to the limit.
  * Parameters: Catalog recipes, save counts by canonical recipe key, and the number of recipes to return.
- * Description: Sorts by saves, then title, so recipes without saves fill the remaining places.
+ * Description: Takes the first recipes by saves, so recipes without saves fill the remaining places.
  */
 export const getPopularRecipes = (recipes: BrowseRecipe[], saveCounts: Record<string, number>, limit: number): BrowseRecipe[] => (
-  [...recipes]
-    .sort((first, second) => (saveCounts[second.id] ?? 0) - (saveCounts[first.id] ?? 0) || first.title.localeCompare(second.title))
-    .slice(0, limit)
+  sortByMostSaved(recipes, saveCounts).slice(0, limit)
 );
 
 /**

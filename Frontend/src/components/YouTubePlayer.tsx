@@ -6,8 +6,7 @@ import type { YouTubePlayerProps } from '../types/interfaces/YouTubePlayerProps'
 
 const styles: Record<string, CSSProperties> = {
   wrapper: {
-    width: '100%',
-    maxWidth: 640
+    width: '100%'
   },
   frame: {
     display: 'flex',

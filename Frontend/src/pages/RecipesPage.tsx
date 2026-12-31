@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CompassOutlined, HeartOutlined, PlusOutlined, StarOutlined } from '@ant-design/icons';
-import { Button, Input, Pagination, Select, Skeleton, Tabs } from 'antd';
+import { CompassOutlined, HeartOutlined, PlusOutlined, SortAscendingOutlined, StarOutlined } from '@ant-design/icons';
+import { Button, Grid, Input, Pagination, Select, Skeleton, Tabs } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CookingPotIllustration } from '../components/CookingPotIllustration';
 import { EmptyState } from '../components/EmptyState';
@@ -22,6 +22,10 @@ const sourceOptions = [
   { value: 'all', label: 'All sources' },
   { value: 'themealdb', label: 'TheMealDB' },
   { value: 'community', label: 'Community' },
+] as const;
+const sortOptions = [
+  { value: 'saves', label: 'Most saved' },
+  { value: 'title', label: 'A to Z' },
 ] as const;
 
 const styles: Record<string, CSSProperties> = {
@@ -95,9 +99,39 @@ const styles: Record<string, CSSProperties> = {
   browseSelect: {
     width: '100%'
   },
+  browseSortRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 20
+  },
+  browseCount: {
+    // Takes the spare width, so Sort by stays compact here and fills its own row on a phone.
+    flex: '999 1 130px'
+  },
+  browseSort: {
+    display: 'flex',
+    alignItems: 'center',
+    flex: '1 1 250px',
+    gap: 10
+  },
+  browseSortLabel: {
+    fontSize: 14,
+    color: culinaryPalette.textSecondary,
+    whiteSpace: 'nowrap'
+  },
+  browseSortSelect: {
+    flex: 1,
+    minWidth: 0,
+    height: 44
+  },
   browsePagination: {
     marginTop: 24,
-    textAlign: 'center'
+    // Ant Design keeps the page numbers on one line, which is wider than a phone.
+    flexWrap: 'wrap',
+    rowGap: 8
   },
   browseSkeletonCard: {
     padding: 16,
@@ -130,6 +164,7 @@ const RecipesPage = ({
   const { currentUser, isLoadingUser } = useCurrentUser();
   const { favorites } = useFavorites();
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
   // The open tab lives in the URL so signing in from the Saved tab returns to it.
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
@@ -141,6 +176,7 @@ const RecipesPage = ({
   const [browseIngredient, setBrowseIngredient] = useState('');
   const [browseCuisine, setBrowseCuisine] = useState('any');
   const [browseSource, setBrowseSource] = useState('all');
+  const [browseSort, setBrowseSort] = useState('saves');
   const [browseCuisines, setBrowseCuisines] = useState<string[]>([]);
   const [browseRecipes, setBrowseRecipes] = useState<Recipe[]>([]);
   const [browseTotal, setBrowseTotal] = useState(0);
@@ -164,6 +200,7 @@ const RecipesPage = ({
           ingredient: browseIngredient,
           cuisine: browseCuisine,
           source: browseSource,
+          sort: browseSort,
         });
         const apiResponse = await fetch(`/api/v1/recipes?${query}`, { signal: abortController.signal });
         const response = await apiResponse.json() as BrowseRecipesResponse;
@@ -185,7 +222,7 @@ const RecipesPage = ({
 
     void loadBrowseRecipes();
     return () => abortController.abort();
-  }, [activeTab, browsePage, browseSearch, browseIngredient, browseCuisine, browseSource, browseRetryKey]);
+  }, [activeTab, browsePage, browseSearch, browseIngredient, browseCuisine, browseSource, browseSort, browseRetryKey]);
 
   const handleClearFilters = () => {
     setBrowsePage(1);
@@ -268,14 +305,15 @@ const RecipesPage = ({
   const exploreContent = (
     <>
       <div style={styles.browseHeader}>
-        <div>
-          <h1 style={styles.resultsTitle}>Explore recipes</h1>
-          <span style={styles.resultsCount}>{isBrowseLoading ? 'Loading recipes...' : `${browseTotal} recipes`}</span>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={onContributeRecipe}>Add Recipe</Button>
+        <h1 style={styles.resultsTitle}>Explore recipes</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={onContributeRecipe}
+        >
+          Add recipe
+        </Button>
       </div>
-
-      <p style={styles.aiNotice}>Browse TheMealDB recipes and community recipes approved by our moderators.</p>
 
       <div style={styles.browseFilters}>
         <Input.Search
@@ -314,6 +352,21 @@ const RecipesPage = ({
         />
       </div>
 
+      <div style={styles.browseSortRow}>
+        <span style={{ ...styles.resultsCount, ...styles.browseCount }}>{isBrowseLoading ? 'Loading recipes...' : `${browseTotal} ${browseTotal === 1 ? 'recipe' : 'recipes'}`}</span>
+        <div style={styles.browseSort}>
+          <span style={styles.browseSortLabel}>Sort by</span>
+          <Select
+            aria-label="Sort recipes"
+            prefix={<SortAscendingOutlined />}
+            value={browseSort}
+            onChange={(value) => { setBrowsePage(1); setBrowseSort(value); }}
+            options={[...sortOptions]}
+            style={styles.browseSortSelect}
+          />
+        </div>
+      </div>
+
       {browseError ? (
         <div style={styles.emptyState}><p style={styles.emptyText}>{browseError}</p><Button onClick={() => setBrowseRetryKey((previous) => previous + 1)}>Try again</Button></div>
       ) : isBrowseLoading ? (
@@ -330,7 +383,15 @@ const RecipesPage = ({
           <div style={styles.resultsGrid}>
             {browseRecipes.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} onSelect={onSelectRecipe} />)}
           </div>
-          <Pagination current={browsePage} pageSize={browsePageSize} total={browseTotal} onChange={setBrowsePage} showSizeChanger={false} style={styles.browsePagination} />
+          <Pagination
+            current={browsePage}
+            pageSize={browsePageSize}
+            total={browseTotal}
+            onChange={setBrowsePage}
+            showSizeChanger={false}
+            showLessItems={!screens.md}
+            style={styles.browsePagination}
+          />
         </>
       ) : (
         <EmptyState

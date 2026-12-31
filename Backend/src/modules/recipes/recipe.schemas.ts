@@ -14,6 +14,7 @@ export const browseRecipeQuerySchema = z.object({
   cuisine: z.string().trim().max(80).default('any'),
   ingredient: z.string().trim().max(80).default(''),
   source: z.enum(['all', 'themealdb', 'community']).default('all'),
+  sort: z.enum(['saves', 'title']).default('saves'),
 });
 
 // Wiktionary groups definitions by language code; only Tagalog ("tl") is used.

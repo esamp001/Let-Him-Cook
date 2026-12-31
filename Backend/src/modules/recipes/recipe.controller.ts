@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { filterBrowseRecipes, toMealDbBrowseRecipe } from '../../back-end-helpers/recipe-browse.helpers.js';
-import { getPopularRecipes, getSearchSuggestions } from '../../back-end-helpers/recipe-popularity.helpers.js';
+import { getPopularRecipes, getSearchSuggestions, sortByMostSaved } from '../../back-end-helpers/recipe-popularity.helpers.js';
 import { listRecipeSaveCounts } from '../favorites/favorites.repository.js';
 import { listPublishedCommunityRecipes } from './recipe.repository.js';
 import { browseRecipeQuerySchema } from './recipe.schemas.js';
@@ -24,7 +24,7 @@ export const browseRecipes: RequestHandler = async (request, response, next) => 
     return;
   }
 
-  const { page, pageSize, search, cuisine, ingredient, source } = parsedRequest.data;
+  const { page, pageSize, search, cuisine, ingredient, source, sort } = parsedRequest.data;
 
   let finalRecipes: BrowseRecipe[] = [];
   let cuisines: string[] = [];
@@ -44,9 +44,11 @@ export const browseRecipes: RequestHandler = async (request, response, next) => 
     // Prepare the list of unique cuisines for filtering
     cuisines = [...new Set(allRecipes.map((recipe) => recipe.cuisine?.toLowerCase()).filter((value): value is string => Boolean(value)))].sort();
 
-    // Filter, sort, and paginate the combined recipes
-    finalRecipes = filterBrowseRecipes(allRecipes, search, cuisine, ingredient, source)
-      .sort((first, second) => first.title.localeCompare(second.title));
+    // Filter and sort every recipe before pagination, so the order holds across pages
+    const filteredRecipes = filterBrowseRecipes(allRecipes, search, cuisine, ingredient, source);
+    finalRecipes = sort === 'saves'
+      ? sortByMostSaved(filteredRecipes, await listRecipeSaveCounts())
+      : filteredRecipes.sort((first, second) => first.title.localeCompare(second.title));
 
     // Calculate total before pagination
     total = finalRecipes.length;

@@ -480,14 +480,23 @@ const MyRecipesPage = ({ onSelectRecipe, onExploreRecipes }: MyRecipesPageProps)
   return (
     <section style={styles.page}>
       <div style={styles.container}>
-        <Button
-          type="link"
-          icon={<ArrowLeftOutlined />}
-          onClick={onExploreRecipes}
-          style={styles.backButton}
+        <Popconfirm
+          title="Leave this page?"
+          description="The recipe text in the box will be lost."
+          okText="Leave"
+          cancelText="Stay"
+          disabled={!rawText.trim()}
+          onConfirm={onExploreRecipes}
         >
-          Back to Explore recipes
-        </Button>
+          <Button
+            type="link"
+            icon={<ArrowLeftOutlined />}
+            onClick={rawText.trim() ? undefined : onExploreRecipes}
+            style={styles.backButton}
+          >
+            Back to Explore recipes
+          </Button>
+        </Popconfirm>
         <RecipeImportForm
           videoUrl={videoUrl}
           rawText={rawText}

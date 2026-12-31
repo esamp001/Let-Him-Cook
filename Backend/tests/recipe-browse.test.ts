@@ -147,3 +147,16 @@ test('a TheMealDB tutorial reaches recipe cards, chat results, and saved recipes
   assert.equal(savedRecipeSnapshotSchema.parse({ ...toMealDbBrowseRecipe(recipe), cuisine: undefined, imageUrl: '' }).videoUrl, videoUrl);
   assert.equal(toExternalRecipe({ idMeal: '1', strMeal: 'Adobo', strYoutube: '' })?.videoUrl, null);
 });
+
+test('step labels, numbers, and symbols are not shown as cooking steps', () => {
+  const getSteps = (strInstructions: string) => toExternalRecipe({ idMeal: '1', strMeal: 'Soup', strInstructions })?.steps;
+
+  assert.deepEqual(getSteps('step 1\r\nSoak the bread.\r\nSTEP 2:\r\n\u25a2\r\nBlend it.'), ['Soak the bread.', 'Blend it.']);
+  assert.deepEqual(getSteps('1. Mix the flour.\n2. Bake it.\n3) shape the dough.\n04.Serve.'), ['Mix the flour.', 'Bake it.', 'shape the dough.', 'Serve.']);
+});
+
+test('real instructions are kept when step labels are removed', () => {
+  const instructions = ['Stir.', '1.5 kg of beef goes in the pot.', 'Step back and let it rest.', 'STEP 1 - SAUCE', '2 eggs go in next.', '\u00d1ora peppers go in last.'];
+
+  assert.deepEqual(toExternalRecipe({ idMeal: '1', strMeal: 'Soup', strInstructions: instructions.join('\n') })?.steps, instructions);
+});

@@ -3,6 +3,11 @@ import type { ExternalRecipeIngredient } from '../modules/recipes/interfaces/Ext
 import { isSameIngredient } from './ingredient-match.helpers.js';
 import { getYouTubeVideoUrl } from './youtube.helpers.js';
 
+// Matches a line with no words of its own, such as "step 1", "2." or a checkbox symbol.
+const stepLabelPattern = /^\P{L}*(?:step\P{L}*)?$/iu;
+// Matches the number before an instruction, such as "2) Mix" or "02.Mix". An amount such as "1.5 kg" has a digit after the point, so it stays.
+const stepNumberPattern = /^\d+\s*[.):](?:\s+|(?=\p{L}))/u;
+
 /**
  * Name: readText.
  * Returns: A trimmed string or null when the field is empty or not text.
@@ -18,11 +23,13 @@ export const readText = (meal: Record<string, unknown>, key: string) => {
  * Name: splitInstructions.
  * Returns: An array of nonempty cooking steps.
  * Parameters: instruction text or null.
- * Description: Separates provider instructions at line breaks and sentence boundaries.
+ * Description: Separates provider instructions at line breaks and sentence boundaries, then removes labels and numbers because the page numbers the steps itself.
  */
 const splitInstructions = (instructions: string | null) => (
   instructions
-    ? instructions.split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/).map((step) => step.trim()).filter(Boolean)
+    ? instructions.split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/)
+      .map((step) => step.trim().replace(stepNumberPattern, ''))
+      .filter((step) => !stepLabelPattern.test(step))
     : []
 );
 

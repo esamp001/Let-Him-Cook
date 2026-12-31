@@ -10,6 +10,16 @@ import { getTikTokVideoId, isTikTokUrl } from './tiktok.helpers';
 export const getYouTubeVideoId = (videoUrl: string): string | null => videoUrl.match(/^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/)?.[1] ?? null;
 
 /**
+ * Name: getYouTubeThumbnailUrls.
+ * Returns: The addresses of the video's thumbnail, sharpest first.
+ * Parameters: videoId, from getYouTubeVideoId.
+ * Description: YouTube makes the large thumbnail only for some videos, so the smaller one is the second choice.
+ */
+export const getYouTubeThumbnailUrls = (videoId: string): string[] => (
+  ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${videoId}/${size}.jpg`)
+);
+
+/**
  * Name: hasVideoTutorial.
  * Returns: True when the recipe page can play a video of the recipe.
  * Parameters: recipe, from any source.

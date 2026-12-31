@@ -4,6 +4,7 @@ import { Button, Typography } from 'antd';
 import { getTikTokHandle, getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { culinaryPalette } from '../theme/themeConfig';
 import type { TikTokPlayerProps } from '../types/interfaces/TikTokPlayerProps';
+import { VideoCoverButton } from './VideoCoverButton';
 
 const styles: Record<string, CSSProperties> = {
   wrapper: {
@@ -41,6 +42,22 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 15,
     overflowWrap: 'anywhere'
   },
+  coverButton: {
+    aspectRatio: '9 / 16'
+  },
+  coverHandle: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    maxWidth: 'calc(100% - 24px)',
+    padding: '4px 12px',
+    borderRadius: 999,
+    fontSize: 13,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    color: culinaryPalette.surface,
+    background: 'rgba(0, 0, 0, 0.62)'
+  },
   playButton: {
     flex: 'none'
   },
@@ -67,8 +84,9 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const TikTokPlayer = ({ videoUrl, title, isCompact = false }: TikTokPlayerProps) => {
+export const TikTokPlayer = ({ videoUrl, title, coverUrl, isCompact = false }: TikTokPlayerProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const videoId = getTikTokVideoId(videoUrl);
   const handle = getTikTokHandle(videoUrl);
   const frameStyle = { ...styles.frame, ...(isCompact ? styles.compactFrame : {}) };
@@ -87,6 +105,16 @@ export const TikTokPlayer = ({ videoUrl, title, isCompact = false }: TikTokPlaye
           allowFullScreen
           style={styles.video}
         />
+      ) : coverUrl && coverUrl !== failedCoverUrl && !isCompact ? (
+        <VideoCoverButton
+          imageUrl={coverUrl}
+          title={title}
+          onPlay={() => setIsPlaying(true)}
+          onImageError={() => setFailedCoverUrl(coverUrl)}
+          style={styles.coverButton}
+        >
+          {handle && <strong style={styles.coverHandle}>{handle}</strong>}
+        </VideoCoverButton>
       ) : (
         <div style={frameStyle}>
           <Button

@@ -436,6 +436,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
                   key={getTikTokVideoId(shownVideoUrl)}
                   videoUrl={shownVideoUrl}
                   title={draft?.title ?? 'your recipe'}
+                  coverUrl={linkCover?.previewUrl}
                   isCompact={isCompact}
                 />
                 {draft && isTextFromVideo && (

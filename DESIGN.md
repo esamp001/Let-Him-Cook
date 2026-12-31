@@ -112,15 +112,17 @@ Page titles are not consistent yet; see section 8.
 
 ### TikTok video
 
-- Always use `TikTokPlayer`. It shows a portrait `primary` panel with a white **Play video** button and the creator's name from the link, and loads TikTok only after the button is pressed.
+- Always use `TikTokPlayer`. It shows a portrait picture with a white round play button and the creator's name in a dark tag at the bottom, and loads TikTok only after it is pressed. The recipe page uses the recipe's photo, which is the video's cover unless the owner chose another one. Add recipe uses the cover from the link import. Without a picture, it shows a `primary` panel with a white **Play video** button.
 - Pass `isCompact` on a phone when a form follows the video. The panel becomes a short row until the video plays.
 - `VideoPotIllustration` fills the same panel before there is a video. It sits on `primary` instead of the pale green circle.
 - A "Source: View on TikTok" link always shows below it, also when the video cannot be played.
 
 ### YouTube video
 
-- Always use `YouTubePlayer` for TheMealDB tutorials. It is a `primary` panel as wide as the page content, with a white **Play video** button, and loads YouTube only after the button is pressed.
-- It sits above the ingredients and steps. A "View on YouTube" link always shows below it.
+- Always use `YouTubePlayer` for TheMealDB tutorials. It is as wide as the page content and shows the video's thumbnail with a white round play button. The whole picture can be pressed, and the player loads only then. When the thumbnail cannot load, it shows a `primary` panel with a white **Play video** button.
+- When YouTube has no thumbnail for the video, the video was removed or is private. A small `surfaceMuted` box says "This video is no longer available.", with no button or link.
+- Both players use `VideoCoverButton` for the picture and play button.
+- It sits above the ingredients and steps. A "View on YouTube" link shows below every video that is available.
 
 ### States
 

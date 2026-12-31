@@ -669,7 +669,7 @@ This also replaces the model choice in ADR 0017: captions and speech use the sam
 
 ## ADR 0029: Label community recipes and show video tutorials
 
-**Status:** Accepted  
+**Status:** Accepted; its rule that nothing loads from YouTube before play is superseded by ADR 0031  
 **Date:** 2026-12-31
 
 **Context:** TheMealDB and community recipes carry the same grey label, so community recipes do not stand out. TikTok recipes play their video on the recipe page, but nothing on a card says so. TheMealDB gives a YouTube link for many recipes (304 of 429 in a sample on 2026-12-31), and the app drops it.
@@ -714,3 +714,27 @@ This also replaces the model choice in ADR 0017: captions and speech use the sam
 - No database migration is needed; the order uses the public save counts from ADR 0015.
 - Popular recipes stay at the top and may collect even more saves, so new community recipes are harder to find.
 - Chat results are still ranked by ingredients first (ADR 0005).
+
+## ADR 0031: Show the YouTube thumbnail before the video plays
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** The YouTube video now fills the width of the recipe page. Before it plays, the plain green panel is a large empty block that pushes the ingredients and steps down and shows nothing about the video.
+
+**Decision:** Show the video's own YouTube thumbnail with a round play button. The app tries the large thumbnail, then the smaller one. When YouTube has neither, a small message says the video is no longer available. When the request itself fails, the green panel with its Play button shows instead, because the video may still work. The player itself still loads only after the user presses play.
+
+TikTok videos get the same play button over the recipe's photo, which is the video's cover unless the owner chose another one (ADR 0027). Nothing extra is requested from TikTok on the recipe page.
+
+**Alternatives considered:**
+
+- **Short green bar that opens:** contacts YouTube only after play and keeps the steps close, but the page jumps when the video opens.
+- **Recipe photo:** contacts no new site, but the same photo is already at the top of the page.
+- **Keep the green panel:** takes the most space and tells the user the least.
+
+**Consequences:**
+
+- Google sees a visitor's IP address when a recipe with a video opens. The thumbnail request does not send the page's address.
+- On 2026-12-31, 442 of 581 videos had the large thumbnail and 113 only the smaller one, which looks softer on a computer.
+- The other 26 had no thumbnail, and YouTube reported all of them as removed or private. They show the message, but their cards keep the **Video** tag, because the app learns this only when the recipe opens.
+- A TikTok recipe whose owner chose another photo shows that photo on the video, not a picture from the video.

@@ -369,6 +369,7 @@ const RecipeDetailPage = ({
       {youTubeVideoId && (
         <div style={styles.wideVideo}>
           <YouTubePlayer
+            key={youTubeVideoId}
             videoId={youTubeVideoId}
             title={recipe.title}
           />
@@ -382,6 +383,7 @@ const RecipeDetailPage = ({
             <TikTokPlayer
               videoUrl={tikTokUrl}
               title={recipe.title}
+              coverUrl={imageUrl}
             />
           </div>
         )}

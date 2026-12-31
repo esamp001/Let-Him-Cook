@@ -10,9 +10,11 @@
     "check": "tsc --noEmit",
     "migrate:latest": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:latest",
     "migrate:rollback": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:rollback",
+    "photos:move": "tsx src/scripts/move-photos-to-r2.ts",
     "seed:run": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:run"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",

@@ -374,7 +374,7 @@ A test with four public videos used 22 credits. Captions came through. Spoken Ta
 
 ## ADR 0018: Let owners add a recipe photo by link or upload
 
-**Status:** Accepted  
+**Status:** Accepted; its storage part is superseded by ADR 0026  
 **Date:** 2026-12-29
 
 **Context:** Community recipes had a photo column but no way to fill it, so every user recipe showed "No photo available" or a stock photo of a different dish. The user asked for a photo link as the default, with upload as a second way.
@@ -581,3 +581,36 @@ This changes only the page. The import rules and limits in ADR 0017 stay the sam
 
 - People who only paste text need one more tap.
 - Canceling while a link is being read still uses that link import, and the page says so.
+
+## ADR 0026: Keep uploaded recipe photos in Cloudflare R2
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** ADR 0018 keeps uploaded photos in PostgreSQL. The user does not want photo files in the database and asked for storage that works consistently in production. The live site already uses Cloudflare.
+
+**Decision:** Store uploaded photos as files in Cloudflare R2. PostgreSQL keeps only each file's name. This replaces only the storage part of ADR 0018.
+
+- **Same behavior:** the upload window, photo addresses, JPEG and 2 MB checks, and review rules do not change. The frontend does not change.
+- **Privacy:** the bucket is private. The backend checks who may see the recipe, then sends the photo from R2.
+- **Replacing a photo:** save the new file first, then update the database, then delete the old file. A failed upload keeps the old photo.
+- **Deleting:** removing a photo, switching to a photo link, or deleting a recipe also deletes the file. If that fails, the user's action still succeeds and the file name is logged.
+- **When R2 fails:** an upload shows an error asking the user to try again. A photo that cannot be loaded shows "No photo available".
+- **Settings:** `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY`, only on the backend. Without them, uploads are off and say so; photo links still work.
+- **Separate buckets:** one for the live site and one for development, each with a key that opens only that bucket.
+- **Existing photos:** a command copies them to R2 and can safely run again. The old database column stays until the copies are checked, and is removed in a later release.
+
+**Alternatives considered:**
+
+- **Oracle Object Storage:** 20 GiB free, but photos and the server would depend on one provider.
+- **The server's disk:** photos would be lost with the server unless backed up separately.
+- **Cloudinary:** adds another company, and its resizing is not needed.
+- **Let the browser open R2 directly:** faster, but private photos would need temporary addresses.
+
+**Consequences:**
+
+- The database and its backups stay small, but no longer include photos. Photos need their own backup.
+- 10 GB is free each month, about 5,000 photos at the 2 MB limit. Going over it is charged.
+- Photos still pass through the server, so very high traffic would need another design.
+- Photo links can still disappear, and TikTok recipes still have no photo until the owner adds one.
+- There is no way to delete an account in the app yet. When one is added, it must also delete the account's photo files.

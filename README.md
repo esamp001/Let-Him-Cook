@@ -530,6 +530,16 @@ sudo systemctl enable --now let-him-cook-backend
 curl http://127.0.0.1:4000/api/v1/health
 ```
 
+#### Uploaded recipe photos (Cloudflare R2)
+
+Photo uploads stay off until this is set up. Photo links work without it.
+
+1. In the Cloudflare dashboard, turn on R2 and create two private buckets: one for the live site and one for development. Do not turn on public access.
+2. For each bucket, create an R2 API token with **Object Read & Write** access to that bucket only. The secret is shown once.
+3. Fill in `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` in `Backend/.env`: the live bucket on the server, the development bucket on your computer. Never commit them.
+4. Restart the backend, then upload a photo to one of your recipes to check it.
+5. If photos were uploaded before R2 was set up, run `npm run photos:move` once in `Backend`. It copies them from the database, checks each copy, and can safely run again.
+
 ### 14.3 Set up Nginx
 
 1. Create the shared secret with `openssl rand -hex 32`. Keep it for step 14.4.
@@ -567,4 +577,4 @@ npx wrangler@4 secret put PROXY_SECRET
 - **Backend:** `git pull`, `npm ci`, `npm run build`, `npm run migrate:latest`, `npm run seed:run`, then `sudo systemctl restart let-him-cook-backend`.
 - **Frontend:** `npm run build`, then `npx wrangler@4 deploy`.
 - **Errors:** `sudo journalctl -u let-him-cook-backend -n 100`.
-- **Backups:** copy the output of `pg_dump` off the VPS regularly, because Oracle may reclaim idle free servers.
+- **Backups:** copy the output of `pg_dump` off the VPS regularly, because Oracle may reclaim idle free servers. It does not include uploaded photos, so copy the live R2 bucket separately.

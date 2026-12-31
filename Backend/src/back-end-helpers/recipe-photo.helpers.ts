@@ -19,3 +19,11 @@ export const isJpegPhoto = (body: unknown): body is Buffer => {
 export const buildRecipePhotoUrl = (recipeId: string, versionId: string): string => {
   return `/api/v1/community/recipes/${recipeId}/photo?v=${versionId}`;
 };
+
+/**
+ * Name: buildPhotoFileKey.
+ * Returns: The photo's file name in R2.
+ * Parameters: recipeId, the community recipe ID; versionId, a new value for each upload.
+ * Description: Every upload gets its own file, so a failed upload never damages the current photo.
+ */
+export const buildPhotoFileKey = (recipeId: string, versionId: string): string => `recipes/${recipeId}/${versionId}.jpg`;

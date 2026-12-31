@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { canSubmitForReview, canViewRecipe, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
-import { buildRecipePhotoUrl, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
+import { isPhotoStorageError, type PhotoStorageErrorCode } from '../../back-end-helpers/photo-storage-error.helpers.js';
+import { buildPhotoFileKey, buildRecipePhotoUrl, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
 import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, deleteRecipePhoto, findRecipeRow, findUploadedPhoto, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, saveRecipePhoto, submitRecipeForReview } from './community.repository.js';
 import { createCommunityRecipeSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
-import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
+import type { SavedRecipePhoto } from './interfaces/SavedRecipePhoto.js';
+import { deletePhotoFile, readPhotoFile, savePhotoFile } from './photo-storage.client.js';
+
+const photoStorageMessages: Record<PhotoStorageErrorCode, string> = {
+  PHOTO_STORAGE_OFF: 'Photo uploads are turned off. Use a photo link instead.',
+  PHOTO_STORAGE_UNAVAILABLE: 'The photo storage is not available right now. Try again in a moment.',
+};
 
 const recipeNotFoundError = {
   error: {
@@ -105,7 +112,8 @@ export const deleteMyRecipe: RequestHandler = async (request, response, next) =>
       return;
     }
 
-    await deleteRecipe(recipeId);
+    const oldFileKey = await deleteRecipe(recipeId);
+    if (oldFileKey) await deletePhotoFile(oldFileKey);
 
     response.status(200).json({ data: { deleted: true } });
   } catch (error) {
@@ -208,7 +216,7 @@ export const savePhotoLink: RequestHandler = async (request, response, next) => 
   const { recipeId } = parsedParams.data;
   const { photoUrl } = parsedRequest.data;
 
-  let photoResult: RecipePhotoResult;
+  let savedPhoto: SavedRecipePhoto;
 
   try {
     const recipe = await findRecipeRow(recipeId);
@@ -218,9 +226,10 @@ export const savePhotoLink: RequestHandler = async (request, response, next) => 
       return;
     }
 
-    photoResult = await saveRecipePhoto(recipeId, photoUrl, null);
+    savedPhoto = await saveRecipePhoto(recipeId, photoUrl, null);
+    if (savedPhoto.oldFileKey) await deletePhotoFile(savedPhoto.oldFileKey);
 
-    response.status(200).json({ data: photoResult });
+    response.status(200).json({ data: savedPhoto.photoResult });
   } catch (error) {
     next(error);
   }
@@ -254,7 +263,9 @@ export const uploadPhoto: RequestHandler = async (request, response, next) => {
 
   const { recipeId } = parsedParams.data;
 
-  let photoResult: RecipePhotoResult;
+  let savedPhoto: SavedRecipePhoto;
+  // A new file that no recipe uses yet. It is deleted when saving the recipe fails.
+  let unusedFileKey: string | null = null;
 
   try {
     const recipe = await findRecipeRow(recipeId);
@@ -264,10 +275,25 @@ export const uploadPhoto: RequestHandler = async (request, response, next) => {
       return;
     }
 
-    photoResult = await saveRecipePhoto(recipeId, buildRecipePhotoUrl(recipeId, randomUUID()), uploadedPhoto);
+    const versionId = randomUUID();
+    const fileKey = buildPhotoFileKey(recipeId, versionId);
+    await savePhotoFile(fileKey, uploadedPhoto);
+    unusedFileKey = fileKey;
 
-    response.status(200).json({ data: photoResult });
+    savedPhoto = await saveRecipePhoto(recipeId, buildRecipePhotoUrl(recipeId, versionId), fileKey);
+    unusedFileKey = null;
+    if (savedPhoto.oldFileKey) await deletePhotoFile(savedPhoto.oldFileKey);
+
+    response.status(200).json({ data: savedPhoto.photoResult });
   } catch (error) {
+    if (unusedFileKey) await deletePhotoFile(unusedFileKey);
+
+    if (isPhotoStorageError(error)) {
+      console.error(`Photo upload failed: ${error.message}`);
+      response.status(503).json({ error: { code: error.code, message: photoStorageMessages[error.code] } });
+      return;
+    }
+
     next(error);
   }
 };
@@ -296,7 +322,8 @@ export const removePhoto: RequestHandler = async (request, response, next) => {
       return;
     }
 
-    await deleteRecipePhoto(recipeId);
+    const oldFileKey = await deleteRecipePhoto(recipeId);
+    if (oldFileKey) await deletePhotoFile(oldFileKey);
 
     response.status(200).json({ data: { imageUrl: null, status: recipe.status } });
   } catch (error) {
@@ -318,15 +345,23 @@ export const getPhoto: RequestHandler = async (request, response, next) => {
   try {
     const recipe = await findRecipeRow(recipeId);
     const uploadedPhoto = recipe && canViewRecipe(recipe, authUser) ? await findUploadedPhoto(recipeId) : undefined;
+    // Photos that are not in R2 yet are still read from the database.
+    const photo = uploadedPhoto?.file_key ? await readPhotoFile(uploadedPhoto.file_key) : uploadedPhoto?.photo;
 
-    if (!uploadedPhoto) {
+    if (!photo) {
       response.status(404).json(recipeNotFoundError);
       return;
     }
 
     // Shared caches must not keep a photo that may belong to a private recipe.
-    response.set('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(uploadedPhoto);
+    response.set('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(photo);
   } catch (error) {
+    if (isPhotoStorageError(error)) {
+      console.error(`Photo could not be loaded: ${error.message}`);
+      response.status(503).json({ error: { code: error.code, message: photoStorageMessages[error.code] } });
+      return;
+    }
+
     next(error);
   }
 };

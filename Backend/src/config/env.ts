@@ -43,6 +43,11 @@ export const env = {
   theMealDbBaseUrl: process.env.THEMEALDB_BASE_URL ?? 'https://www.themealdb.com/api/json/v1/1',
   // Reads recipe text from TikTok links. Leaving this empty turns link imports off.
   supadataApiKey: process.env.SUPADATA_API_KEY?.trim() ?? '',
+  // Stores uploaded recipe photos in Cloudflare R2. Leaving any of these empty turns photo uploads off.
+  r2AccountId: process.env.R2_ACCOUNT_ID?.trim() ?? '',
+  r2Bucket: process.env.R2_BUCKET?.trim() ?? '',
+  r2AccessKeyId: process.env.R2_ACCESS_KEY_ID?.trim() ?? '',
+  r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY?.trim() ?? '',
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Points at the frontend dev server so the Vite proxy forwards the callback and the

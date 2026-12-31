@@ -10,7 +10,8 @@ import type { NewCommunityRecipe, RecipeReaction, ReportReason } from './communi
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { CommunityRecipeRow } from './interfaces/CommunityRecipeRow.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
-import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
+import type { SavedRecipePhoto } from './interfaces/SavedRecipePhoto.js';
+import type { UploadedPhotoRow } from './interfaces/UploadedPhotoRow.js';
 
 export const communityRecipeColumns = [
   'community_recipes.id',
@@ -97,8 +98,22 @@ export const findRecipeRow = async (recipeId: string): Promise<CommunityRecipeRo
     .first();
 };
 
-export const deleteRecipe = async (recipeId: string): Promise<void> => {
-  await db('community_recipes').where({ id: recipeId }).delete();
+const findPhotoFileKey = async (transaction: Knex.Transaction, recipeId: string): Promise<string | null> => {
+  const uploadedPhoto = await transaction('recipe_photos').where({ recipe_id: recipeId }).first<Pick<UploadedPhotoRow, 'file_key'> | undefined>('file_key');
+
+  return uploadedPhoto?.file_key ?? null;
+};
+
+// Returns the photo's file name, so the file can be deleted too.
+export const deleteRecipe = async (recipeId: string): Promise<string | null> => {
+  return db.transaction(async (transaction) => {
+    // Lock the recipe so a photo cannot be added while it is being deleted.
+    await transaction('community_recipes').select('id').where({ id: recipeId }).forUpdate();
+    const oldFileKey = await findPhotoFileKey(transaction, recipeId);
+    await transaction('community_recipes').where({ id: recipeId }).delete();
+
+    return oldFileKey;
+  });
 };
 
 export const submitRecipeForReview = async (recipeId: string, note: string): Promise<void> => {
@@ -111,8 +126,8 @@ export const submitRecipeForReview = async (recipeId: string, note: string): Pro
   });
 };
 
-// uploadedPhoto is null when the owner uses a photo link instead of a file.
-export const saveRecipePhoto = async (recipeId: string, imageUrl: string, uploadedPhoto: Buffer | null): Promise<RecipePhotoResult> => {
+// fileKey is null when the owner uses a photo link instead of a file.
+export const saveRecipePhoto = async (recipeId: string, imageUrl: string, fileKey: string | null): Promise<SavedRecipePhoto> => {
   return db.transaction(async (transaction) => {
     // Lock the recipe so a moderator's decision cannot change its status halfway through.
     const { status: currentStatus } = await transaction('community_recipes')
@@ -120,12 +135,13 @@ export const saveRecipePhoto = async (recipeId: string, imageUrl: string, upload
       .forUpdate()
       .first<Pick<CommunityRecipeRow, 'status'>>('status');
     const status = getStatusAfterPhotoChange(currentStatus);
+    const oldFileKey = await findPhotoFileKey(transaction, recipeId);
 
-    if (uploadedPhoto) {
+    if (fileKey) {
       await transaction('recipe_photos')
-        .insert({ recipe_id: recipeId, photo: uploadedPhoto })
+        .insert({ recipe_id: recipeId, file_key: fileKey, photo: null })
         .onConflict('recipe_id')
-        .merge({ photo: uploadedPhoto, updatedAt: transaction.fn.now() });
+        .merge({ file_key: fileKey, photo: null, updatedAt: transaction.fn.now() });
     } else {
       await transaction('recipe_photos').where({ recipe_id: recipeId }).delete();
     }
@@ -139,21 +155,36 @@ export const saveRecipePhoto = async (recipeId: string, imageUrl: string, upload
       await transaction('recipe_moderation_events').insert({ id: randomUUID(), recipe_id: recipeId, moderator_user_id: null, action: 'submitted', note: 'Sent back for review because the author changed the photo.' });
     }
 
-    return { imageUrl, status };
+    return { photoResult: { imageUrl, status }, oldFileKey };
   });
 };
 
-export const deleteRecipePhoto = async (recipeId: string): Promise<void> => {
-  await db.transaction(async (transaction) => {
+export const deleteRecipePhoto = async (recipeId: string): Promise<string | null> => {
+  return db.transaction(async (transaction) => {
+    await transaction('community_recipes').select('id').where({ id: recipeId }).forUpdate();
+    const oldFileKey = await findPhotoFileKey(transaction, recipeId);
     await transaction('recipe_photos').where({ recipe_id: recipeId }).delete();
     await transaction('community_recipes').where({ id: recipeId }).update({ image_url: null, updatedAt: transaction.fn.now() });
+
+    return oldFileKey;
   });
 };
 
-export const findUploadedPhoto = async (recipeId: string): Promise<Buffer | undefined> => {
-  const uploadedPhoto = await db('recipe_photos').select<{ photo: Buffer }>('photo').where({ recipe_id: recipeId }).first();
+export const findUploadedPhoto = async (recipeId: string): Promise<UploadedPhotoRow | undefined> => {
+  return db('recipe_photos').where({ recipe_id: recipeId }).first<UploadedPhotoRow | undefined>('file_key', 'photo');
+};
 
-  return uploadedPhoto?.photo;
+export const listRecipeIdsWithDatabasePhotos = async (): Promise<string[]> => {
+  return db('recipe_photos').whereNull('file_key').whereNotNull('photo').pluck<string[]>('recipe_id');
+};
+
+export const savePhotoFileKey = async (recipeId: string, fileKey: string): Promise<boolean> => {
+  const updatedRows = await db('recipe_photos')
+    .where({ recipe_id: recipeId })
+    .whereNull('file_key')
+    .update({ file_key: fileKey });
+
+  return updatedRows > 0;
 };
 
 export const getRecipeFeedback = async (recipe: CommunityRecipeRow, userId: string | undefined): Promise<RecipeFeedback> => {

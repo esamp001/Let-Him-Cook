@@ -98,7 +98,8 @@ Page titles are not consistent yet; see section 8.
 
 ### Recipe cards
 
-- Always use `RecipeCard`, so photo, heart, source tag, title, time, and difficulty match everywhere.
+- Always use `RecipeCard`, so photo, heart, tags, title, time, and difficulty match everywhere.
+- `RecipeTags` sits above the title. A community recipe has a **Community** tag, `primary` on `successBackground` with a people icon. Any recipe with a TikTok or YouTube video has a **Video** tag, `textSecondary` on `surfaceMuted` with a play icon. TheMealDB recipes have no source tag; the recipe page names the source. A card with neither tag leaves no gap.
 - The heart button shows how many people saved the recipe, such as `129` or `1.2K`. With no saves it shows only the heart, never `0`.
 - Say so when a value is missing ("Time not listed"). Never invent one.
 
@@ -115,6 +116,11 @@ Page titles are not consistent yet; see section 8.
 - Pass `isCompact` on a phone when a form follows the video. The panel becomes a short row until the video plays.
 - `VideoPotIllustration` fills the same panel before there is a video. It sits on `primary` instead of the pale green circle.
 - A "Source: View on TikTok" link always shows below it, also when the video cannot be played.
+
+### YouTube video
+
+- Always use `YouTubePlayer` for TheMealDB tutorials. It is a wide `primary` panel, up to 640px, with a white **Play video** button, and loads YouTube only after the button is pressed.
+- It sits above the ingredients and steps. A "View on YouTube" link always shows below it.
 
 ### States
 
@@ -133,11 +139,11 @@ Illustrations are SVG components on a pale green circle, in the greens, orange, 
 |---|---|---|
 | Ingredient search | Home | Large title, pill-shaped search bar with a cuisine menu (on its own row on a phone), and up to three suggestion pills under "Try:", taken from the ingredients of the popular recipes. When they cannot load, the row stays empty. Searching opens the chat. |
 | Popular recipes | Home | The four most-saved recipes as recipe cards. Other recipes fill the row until four have saves. **View all** opens Explore recipes. |
-| Cooking chat | Chat | Past chats beside the conversation. On a phone, they open from a **Recent chats** button. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their source tag, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. After 20 AI requests in 15 minutes, the chat shows an error asking the user to try again later. When the AI's free daily limit is used up, the error asks them to come back tomorrow. |
+| Cooking chat | Chat | Past chats beside the conversation. On a phone, they open from a **Recent chats** button. The user's messages show their `UserAvatar`; replies show the chef hat. Replies are plain text; recipes from TheMealDB and the community appear as cards, with their tags, only when asked for. When a meat cut such as pork belly has no match, a button offers recipes with the plain meat. A **Find recipes** button appears when the user names ingredients. After 20 AI requests in 15 minutes, the chat shows an error asking the user to try again later. When the AI's free daily limit is used up, the error asks them to come back tomorrow. |
 | For you | Recipes, first tab | Recipe grid from the latest chat results, with the search in the title. Before any search, the title is "Recipes for you" and the empty state links to Home. |
 | Explore recipes | Recipes, second tab | Filters for name, ingredient, cuisine, and source above the grid, with pages below it. |
 | Saved recipes | Recipes, third tab | Same recipe grid. Tapping the heart again removes the recipe. |
-| Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. The button to add ingredients to the shopping list stays at the bottom. |
+| Recipe details | Opens from any recipe card | Wide photo, title with a heart, then ingredients and steps side by side. A TikTok recipe shows its video on the left with ingredients and steps stacked beside it. A TheMealDB recipe with a tutorial shows a wide YouTube video above them. The button to add ingredients to the shopping list stays at the bottom. |
 | Recipe photos | Add recipe, before saving; community recipe details, owner only | "Check your recipe" starts with a small photo and its buttons. A TikTok import fills it with the video's cover and names the creator. If the photo cannot be added, the recipe is still saved and a warning says so. On the recipe page, buttons on the photo open a window with a photo link field, then an upload button. When uploads are off or the storage is down, a message says so. Removing a photo asks for confirmation. |
 | Community feedback | Community recipe details | Helpful, Not helpful, and Report buttons. Owners see the counts only. |
 | My recipes | Account menu, or **Add Recipe** on Explore recipes | A **Back to Explore recipes** link sits above the form. It is hidden while a draft is being made or checked, so the draft is not lost by accident. The link and text stay when the user leaves the page and comes back, and a link import that is still running keeps going, until the recipe is saved, the user signs out, or the app is refreshed. The form starts with one TikTok link field, a **Paste** button, and **Get the recipe**, beside a portrait video panel. **Paste recipe text instead** opens the text box. The page shows how many link imports are left. When a link cannot be read, a notice says why (none left, email not confirmed, or not available) and the text box opens. While it works, two steps, the time passed, and **Cancel** show beside the video. The draft then opens beside the video, which keeps playing, with the text from the video below it. Missing amounts are empty with a dashed border and a count above them; they are saved as "Not specified". Ingredients and steps can be added and removed. Steps stay empty when the text has none. If a draft fails, the text stays in the box, so trying again does not use another link import. Drafts share the limit of 20 AI requests in 15 minutes with the chat; after that, a message asks the user to try again later. Submitting a TikTok recipe asks the user to confirm permission. A colored tag shows each recipe's review status. |

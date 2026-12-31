@@ -4,7 +4,7 @@ import { getBroaderIngredients, isSameIngredient, rankByIngredients, usesIngredi
 import { getEnglishNames, getMainSpelling } from '../src/back-end-helpers/dictionary.helpers.js';
 import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalRecipe.js';
 
-const toRecipe = (id: string, names: string[]): ExternalRecipe => ({ id, title: id, area: null, category: null, imageUrl: null, ingredients: names.map((name) => ({ name, quantity: '' })), steps: ['Cook.'] });
+const toRecipe = (id: string, names: string[]): ExternalRecipe => ({ id, title: id, area: null, category: null, imageUrl: null, videoUrl: null, ingredients: names.map((name) => ({ name, quantity: '' })), steps: ['Cook.'] });
 
 test('a general ingredient finds an exact cut, but not the other way around', () => {
   assert.equal(usesIngredient('pork belly', 'pork'), true);

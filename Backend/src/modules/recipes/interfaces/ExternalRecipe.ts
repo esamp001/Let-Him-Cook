@@ -7,6 +7,7 @@ export interface ExternalRecipe {
   area: string | null;
   category: string | null;
   imageUrl: string | null;
+  videoUrl: string | null;
   ingredients: ExternalRecipeIngredient[];
   steps: string[];
   // Set only for a published community recipe; otherwise the recipe comes from TheMealDB.

@@ -666,3 +666,30 @@ This also replaces the model choice in ADR 0017: captions and speech use the sam
 - Development needs an internet connection, a Cloudflare account, and an API token.
 - Development and the live site share the free daily limit when they use the same account. A separate account avoids this.
 - Text used in development is sent to Cloudflare.
+
+## ADR 0029: Label community recipes and show video tutorials
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** TheMealDB and community recipes carry the same grey label, so community recipes do not stand out. TikTok recipes play their video on the recipe page, but nothing on a card says so. TheMealDB gives a YouTube link for many recipes (304 of 429 in a sample on 2026-12-31), and the app drops it.
+
+**Decision:**
+
+- A community recipe's card shows a green **Community** tag with an icon. A TheMealDB card shows no source tag; the recipe page keeps "Source: TheMealDB".
+- Any recipe with a video tutorial shows a grey **Video** tag with a play icon, whatever its source.
+- The recipe page plays TheMealDB's YouTube video the same way as a TikTok: nothing loads until the user presses play, and a "View on YouTube" link stays below it. A wide video sits above the ingredients and steps.
+- The backend passes on the link only when it is a YouTube video address. The player uses YouTube's privacy-enhanced address.
+
+**Alternatives considered:**
+
+- **Keep a quiet TheMealDB label on cards:** keeps every title lined up and credits the source on the card, but the user preferred labeling only what stands out.
+- **Put the label on the photo:** most noticeable, but covers the food and crowds the heart button.
+- **Search YouTube for every recipe:** covers more recipes, but needs an API key with a daily limit and may return a video of a different recipe.
+
+**Consequences:**
+
+- No database migration, API key, or cost is needed.
+- Cards with neither tag have a title that sits higher than its neighbors.
+- Recipes saved before this change show their video only after they are saved again.
+- Videos belong to YouTube creators and can be removed at any time; the app does not check them.

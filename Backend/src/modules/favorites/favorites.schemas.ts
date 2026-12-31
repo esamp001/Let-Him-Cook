@@ -17,6 +17,7 @@ export const savedRecipeSnapshotSchema = z.object({
   steps: z.array(z.string().max(4_000)).max(60),
   source: z.enum(['themealdb', 'community', 'ai-generated']).optional(),
   sourceUrl: z.string().max(2_048).nullable().optional(),
+  videoUrl: z.string().max(2_048).nullable().optional(),
   coverSourceUrl: z.string().max(2_048).nullable().optional(),
 });
 

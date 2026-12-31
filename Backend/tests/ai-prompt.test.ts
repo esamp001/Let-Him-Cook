@@ -7,7 +7,7 @@ import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalR
 
 test('external recipe highlights prompt limits the model to supplied candidate IDs', () => {
   const plan: CookingPlan = { ingredients: ['shrimp'], cuisine: 'any', preferences: [] };
-  const recipes: ExternalRecipe[] = [{ id: '1', title: 'Pepper Shrimp', area: 'Jamaican', category: 'Seafood', imageUrl: 'https://example.com/shrimp.jpg', ingredients: [{ name: 'Shrimp', quantity: '1 lb' }], steps: ['Fry the shrimp.'] }];
+  const recipes: ExternalRecipe[] = [{ id: '1', title: 'Pepper Shrimp', area: 'Jamaican', category: 'Seafood', imageUrl: 'https://example.com/shrimp.jpg', videoUrl: null, ingredients: [{ name: 'Shrimp', quantity: '1 lb' }], steps: ['Fry the shrimp.'] }];
 
   const prompt = buildExternalRecipeHighlightsPrompt(plan, recipes);
 
@@ -22,8 +22,8 @@ test('external recipe highlights prompt limits the model to supplied candidate I
 test('external recipe explanation uses only verified selected recipes and ingredient matches', () => {
   const plan: CookingPlan = { ingredients: ['shrimp'], cuisine: 'any', preferences: [] };
   const recipes: ExternalRecipe[] = [
-    { id: '1', title: 'Pepper Shrimp', area: 'Jamaican', category: 'Seafood', imageUrl: null, ingredients: [{ name: 'Shrimp', quantity: '1 lb' }], steps: ['Fry the shrimp.'] },
-    { id: '2', title: 'Fish Soup', area: 'Norwegian', category: 'Seafood', imageUrl: null, ingredients: [{ name: 'Salmon', quantity: '1 lb' }], steps: ['Cook the salmon.'] },
+    { id: '1', title: 'Pepper Shrimp', area: 'Jamaican', category: 'Seafood', imageUrl: null, videoUrl: null, ingredients: [{ name: 'Shrimp', quantity: '1 lb' }], steps: ['Fry the shrimp.'] },
+    { id: '2', title: 'Fish Soup', area: 'Norwegian', category: 'Seafood', imageUrl: null, videoUrl: null, ingredients: [{ name: 'Salmon', quantity: '1 lb' }], steps: ['Cook the salmon.'] },
   ];
 
   const reply = formatExternalRecipeExplanation(plan, recipes, ['not-a-real-id', '1']);
@@ -43,7 +43,7 @@ test('ingredient resolver prompt translates the complete dynamic ingredient arra
 
 test('chat turn prompt includes the conversation and keeps recipe searches opt-in', () => {
   const plan: CookingPlan = { ingredients: ['talong'], cuisine: 'any', preferences: [] };
-  const recipes: ExternalRecipe[] = [{ id: '52814', title: 'Ma Po Tofu', area: 'Chinese', category: 'Beef', imageUrl: 'https://example.com/tofu.jpg', ingredients: [{ name: 'Tofu', quantity: '450g' }], steps: ['Cook the tofu.'] }];
+  const recipes: ExternalRecipe[] = [{ id: '52814', title: 'Ma Po Tofu', area: 'Chinese', category: 'Beef', imageUrl: 'https://example.com/tofu.jpg', videoUrl: null, ingredients: [{ name: 'Tofu', quantity: '450g' }], steps: ['Cook the tofu.'] }];
 
   const prompt = buildChatTurnPrompt('Are these Filipino foods?', plan, [{ role: 'user', content: 'May talong ako.' }], recipes);
 

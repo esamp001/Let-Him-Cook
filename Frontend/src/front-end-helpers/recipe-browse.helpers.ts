@@ -19,5 +19,6 @@ export const toBrowseUiRecipe = (recipe: BrowseRecipe): Recipe => ({
   steps: recipe.steps,
   source: recipe.source,
   sourceUrl: recipe.sourceUrl,
+  videoUrl: recipe.videoUrl,
   coverSourceUrl: recipe.coverSourceUrl,
 });

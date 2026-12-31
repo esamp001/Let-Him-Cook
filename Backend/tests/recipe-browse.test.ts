@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterBrowseRecipes } from '../src/back-end-helpers/recipe-browse.helpers.js';
+import { filterBrowseRecipes, toMealDbBrowseRecipe } from '../src/back-end-helpers/recipe-browse.helpers.js';
 import { getTheMealDbRecipeById, listTheMealDbRecipes, searchTheMealDbRecipes } from '../src/modules/recipes/themealdb.client.js';
-import { getListedNames, matchesCuisine } from '../src/back-end-helpers/themealdb-recipe.helpers.js';
+import { getListedNames, matchesCuisine, toExternalRecipe } from '../src/back-end-helpers/themealdb-recipe.helpers.js';
+import { toExternalChatRecipe } from '../src/back-end-helpers/ai-recipe.helpers.js';
+import { getYouTubeVideoUrl } from '../src/back-end-helpers/youtube.helpers.js';
+import { savedRecipeSnapshotSchema } from '../src/modules/favorites/favorites.schemas.js';
 import type { BrowseRecipe } from '../src/modules/recipes/interfaces/BrowseRecipe.js';
 import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalRecipe.js';
 
 test('browse filters preserve recipe source, cuisine, title, and ingredient matching', () => {
   const recipes: BrowseRecipe[] = [
-    { id: 'themealdb:1', title: 'Chicken Adobo', description: '', cuisine: 'Filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Chicken', quantity: '1 kg', isOptional: false }], steps: ['Cook chicken.'], source: 'themealdb', sourceUrl: null, coverSourceUrl: null },
-    { id: 'community:2', title: 'Vegetable Adobo', description: '', cuisine: 'filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Eggplant', quantity: '1', isOptional: false }], steps: ['Cook eggplant.'], source: 'community', sourceUrl: null, coverSourceUrl: null },
+    { id: 'themealdb:1', title: 'Chicken Adobo', description: '', cuisine: 'Filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Chicken', quantity: '1 kg', isOptional: false }], steps: ['Cook chicken.'], source: 'themealdb', sourceUrl: null, videoUrl: null, coverSourceUrl: null },
+    { id: 'community:2', title: 'Vegetable Adobo', description: '', cuisine: 'filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Eggplant', quantity: '1', isOptional: false }], steps: ['Cook eggplant.'], source: 'community', sourceUrl: null, videoUrl: null, coverSourceUrl: null },
   ];
 
   assert.deepEqual(filterBrowseRecipes(recipes, 'adobo', 'filipino', 'eggplant', 'community').map((recipe) => recipe.id), ['community:2']);
@@ -106,7 +109,7 @@ test('TheMealDB lookup skips non-numeric IDs from older saved chat recipes', asy
 });
 
 test('cuisine groups match both the nationality and the country name', () => {
-  const toRecipe = (area: string | null): ExternalRecipe => ({ id: '1', title: 'Dish', area, category: null, imageUrl: null, ingredients: [], steps: [] });
+  const toRecipe = (area: string | null): ExternalRecipe => ({ id: '1', title: 'Dish', area, category: null, imageUrl: null, videoUrl: null, ingredients: [], steps: [] });
   const areaNames = ['norwegian', 'norway'];
 
   assert.equal(matchesCuisine(toRecipe('Norway'), 'western', areaNames), true);
@@ -120,4 +123,27 @@ test('other ingredient names are read only from descriptions of that ingredient'
   assert.deepEqual(getListedNames('Scallions', 'Scallions (green onion, spring onion and salad onion) are vegetables.'), ['Scallions', 'green onion', 'spring onion', 'salad onion']);
   assert.deepEqual(getListedNames('Beef Stock', 'Beef is meat from cattle.'), ['Beef Stock']);
   assert.deepEqual(getListedNames('Tofu', null), ['Tofu']);
+});
+
+test('only YouTube video links are kept, in one standard form', () => {
+  const videoUrl = 'https://www.youtube.com/watch?v=4aZr5hZXP_s';
+
+  for (const url of [videoUrl, 'http://youtube.com/watch?v=4aZr5hZXP_s&t=30', 'https://m.youtube.com/watch?v=4aZr5hZXP_s', 'https://youtu.be/4aZr5hZXP_s?si=abc', 'https://www.youtube.com/shorts/4aZr5hZXP_s', 'https://youtube.com/shorts/4aZr5hZXP_s/?feature=share']) {
+    assert.equal(getYouTubeVideoUrl(url), videoUrl, url);
+  }
+
+  for (const url of [null, '', 'not a link', 'javascript:alert(1)', 'https://www.youtube.com/', 'https://www.youtube.com/watch?v=short', 'https://www.youtube.com/shorts/', 'https://www.youtube.com/channel/4aZr5hZXP_s', 'https://example.com/shorts/4aZr5hZXP_s', 'https://www.youtube.com.evil.com/watch?v=4aZr5hZXP_s', 'https://example.com/watch?v=4aZr5hZXP_s']) {
+    assert.equal(getYouTubeVideoUrl(url), null, String(url));
+  }
+});
+
+test('a TheMealDB tutorial reaches recipe cards, chat results, and saved recipes', () => {
+  const videoUrl = 'https://www.youtube.com/watch?v=4aZr5hZXP_s';
+  const recipe = toExternalRecipe({ idMeal: '52772', strMeal: 'Teriyaki Chicken Casserole', strYoutube: videoUrl, strIngredient1: 'Chicken', strInstructions: 'Cook chicken.' });
+  assert.ok(recipe);
+
+  assert.equal(toMealDbBrowseRecipe(recipe).videoUrl, videoUrl);
+  assert.equal(toExternalChatRecipe(recipe, []).videoUrl, videoUrl);
+  assert.equal(savedRecipeSnapshotSchema.parse({ ...toMealDbBrowseRecipe(recipe), cuisine: undefined, imageUrl: '' }).videoUrl, videoUrl);
+  assert.equal(toExternalRecipe({ idMeal: '1', strMeal: 'Adobo', strYoutube: '' })?.videoUrl, null);
 });

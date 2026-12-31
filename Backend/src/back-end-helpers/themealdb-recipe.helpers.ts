@@ -1,6 +1,7 @@
 import type { ExternalRecipe } from '../modules/recipes/interfaces/ExternalRecipe.js';
 import type { ExternalRecipeIngredient } from '../modules/recipes/interfaces/ExternalRecipeIngredient.js';
 import { isSameIngredient } from './ingredient-match.helpers.js';
+import { getYouTubeVideoUrl } from './youtube.helpers.js';
 
 /**
  * Name: readText.
@@ -58,6 +59,7 @@ export const toExternalRecipe = (meal: Record<string, unknown>): ExternalRecipe 
     area: readText(meal, 'strArea'),
     category: readText(meal, 'strCategory'),
     imageUrl: readText(meal, 'strMealThumb'),
+    videoUrl: getYouTubeVideoUrl(readText(meal, 'strYoutube')),
     ingredients: extractIngredients(meal),
     steps: splitInstructions(readText(meal, 'strInstructions')),
   };

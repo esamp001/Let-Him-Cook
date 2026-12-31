@@ -1,9 +1,10 @@
 import type { CSSProperties, MouseEvent } from 'react';
-import { Card, Tag } from 'antd';
+import { Card } from 'antd';
 import { ClockCircleOutlined, HeartOutlined, HeartFilled, FireOutlined } from '@ant-design/icons';
 import { formatSaveCount } from '../front-end-helpers/favorites.helpers';
 import { useFavorites } from '../hooks/useFavorites';
 import { RecipePhoto } from './RecipePhoto';
+import { RecipeTags } from './RecipeTags';
 import type { RecipeCardProps } from '../types/interfaces/RecipeCardProps';
 import { culinaryPalette } from '../theme/themeConfig';
 import './RecipeCard.css';
@@ -63,7 +64,7 @@ export const RecipeCard = ({ recipe, onSelect }: RecipeCardProps) => {
       }
     >
       <div className="recipe-card-content">
-        {recipe.source && <Tag style={{ marginBottom: 8 }}>{recipe.source === 'themealdb' ? 'TheMealDB' : recipe.source === 'community' ? 'Community recipe' : 'AI suggestion'}</Tag>}
+        <RecipeTags recipe={recipe} />
         <h3 className="recipe-card-title">{recipe.title}</h3>
         <div className="recipe-card-meta">
           <span className="meta-item">

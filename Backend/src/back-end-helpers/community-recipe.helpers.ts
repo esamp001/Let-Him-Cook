@@ -28,6 +28,7 @@ export const toCommunityRecipe = (recipe: CommunityRecipeRow, ingredientRows: Pu
     .map((step) => step.instruction),
   source: 'community',
   sourceUrl: recipe.source_url,
+  videoUrl: null,
   coverSourceUrl: recipe.is_tiktok_cover ? recipe.source_url : null,
   status: recipe.status,
   helpfulCount: recipe.helpful_count,

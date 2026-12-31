@@ -6,8 +6,10 @@ import { RecipePhoto } from '../components/RecipePhoto';
 import { RecipePhotoEditor } from '../components/RecipePhotoEditor';
 import { TikTokPhotoCredit } from '../components/TikTokPhotoCredit';
 import { TikTokPlayer } from '../components/TikTokPlayer';
+import { YouTubePlayer } from '../components/YouTubePlayer';
 import { toast } from '../components/Toast';
 import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
+import { getYouTubeVideoId } from '../front-end-helpers/recipe-video.helpers';
 import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
 import { useFavorites } from '../hooks/useFavorites';
 import { useRecipeFeedback } from '../hooks/useRecipeFeedback';
@@ -113,6 +115,9 @@ const styles: Record<string, CSSProperties> = {
     alignItems: 'flex-start',
     gap: 24,
     marginBottom: 40
+  },
+  wideVideo: {
+    marginBottom: 24
   },
   guideVideo: {
     flex: '0 1 260px'
@@ -250,6 +255,7 @@ const RecipeDetailPage = ({
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = isFavorite(recipe.id);
   const tikTokUrl = recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) ? recipe.sourceUrl : null;
+  const youTubeVideoId = recipe.videoUrl ? getYouTubeVideoId(recipe.videoUrl) : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
   const { feedback, setFeedback } = useRecipeFeedback(communityRecipeId);
   // The feedback is newer than a saved copy of the recipe, but the credit must also show when it cannot load.
@@ -358,6 +364,16 @@ const RecipeDetailPage = ({
           />
         )}
       </div>
+
+      {/* A wide YouTube tutorial sits above the ingredients and steps */}
+      {youTubeVideoId && (
+        <div style={styles.wideVideo}>
+          <YouTubePlayer
+            videoId={youTubeVideoId}
+            title={recipe.title}
+          />
+        </div>
+      )}
 
       {/* Ingredients and steps, stacked beside the TikTok video when there is one */}
       <div style={styles.guide}>

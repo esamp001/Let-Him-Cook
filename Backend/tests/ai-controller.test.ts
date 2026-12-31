@@ -10,7 +10,7 @@ env.cloudflareAiToken = 'test-token';
 
 const communityRecipeId = '9b6c1c9e-6f55-4c1c-8d5a-0c1f6a1f0a11';
 const communityRows: Record<string, unknown[]> = {
-  community_recipes: [{ id: communityRecipeId, title: 'Sinigang', description: 'Sour soup.', cuisine: 'filipino', image_url: null, source_url: 'https://www.tiktok.com/@cook.ph/video/123', cooking_time_minutes: 45, difficulty: 'Easy' }],
+  community_recipes: [{ id: communityRecipeId, title: 'Sinigang', description: 'Sour soup.', cuisine: 'filipino', image_url: null, is_tiktok_cover: true, source_url: 'https://www.tiktok.com/@cook.ph/video/123', cooking_time_minutes: 45, difficulty: 'Easy' }],
   community_recipe_ingredients: ['pork belly', 'fish sauce', 'kamatis'].map((name, position) => ({ recipe_id: communityRecipeId, name, quantity: '1', is_optional: false, position })),
   ingredient_translations: [['kamatis', ['tomato']], ['pork', []], ['belly', []], ['fish', []], ['sauce', []]].map(([word, english_names]) => ({ word, english_names })),
   community_recipe_steps: [{ recipe_id: communityRecipeId, instruction: 'Boil the pork.', position: 0 }],
@@ -211,6 +211,7 @@ test('a published community recipe is found when TheMealDB has no match', async 
     assert.equal(recipe.id, `community:${communityRecipeId}`);
     assert.equal(recipe.source, 'community');
     assert.equal(recipe.sourceUrl, 'https://www.tiktok.com/@cook.ph/video/123');
+    assert.equal(recipe.coverSourceUrl, 'https://www.tiktok.com/@cook.ph/video/123');
     assert.deepEqual(recipe.alreadyHave.map((ingredient: { name: string }) => ingredient.name), ['pork belly']);
   } finally {
     hasCommunityRecipes = false;

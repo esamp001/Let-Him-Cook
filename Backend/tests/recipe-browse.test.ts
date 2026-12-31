@@ -8,8 +8,8 @@ import type { ExternalRecipe } from '../src/modules/recipes/interfaces/ExternalR
 
 test('browse filters preserve recipe source, cuisine, title, and ingredient matching', () => {
   const recipes: BrowseRecipe[] = [
-    { id: 'themealdb:1', title: 'Chicken Adobo', description: '', cuisine: 'Filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Chicken', quantity: '1 kg', isOptional: false }], steps: ['Cook chicken.'], source: 'themealdb', sourceUrl: null },
-    { id: 'community:2', title: 'Vegetable Adobo', description: '', cuisine: 'filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Eggplant', quantity: '1', isOptional: false }], steps: ['Cook eggplant.'], source: 'community', sourceUrl: null },
+    { id: 'themealdb:1', title: 'Chicken Adobo', description: '', cuisine: 'Filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Chicken', quantity: '1 kg', isOptional: false }], steps: ['Cook chicken.'], source: 'themealdb', sourceUrl: null, coverSourceUrl: null },
+    { id: 'community:2', title: 'Vegetable Adobo', description: '', cuisine: 'filipino', imageUrl: null, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Eggplant', quantity: '1', isOptional: false }], steps: ['Cook eggplant.'], source: 'community', sourceUrl: null, coverSourceUrl: null },
   ];
 
   assert.deepEqual(filterBrowseRecipes(recipes, 'adobo', 'filipino', 'eggplant', 'community').map((recipe) => recipe.id), ['community:2']);

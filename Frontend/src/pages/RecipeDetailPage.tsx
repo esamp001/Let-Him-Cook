@@ -252,6 +252,8 @@ const RecipeDetailPage = ({
   const tikTokUrl = recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) ? recipe.sourceUrl : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
   const { feedback, setFeedback } = useRecipeFeedback(communityRecipeId);
+  // The feedback is newer than a saved copy of the recipe, but the credit must also show when it cannot load.
+  const coverSourceUrl = feedback ? feedback.coverSourceUrl : recipe.coverSourceUrl;
   const [imageUrl, setImageUrl] = useState<string | null>(recipe.imageUrl);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>( missingIngredientsCount);
 
@@ -316,7 +318,7 @@ const RecipeDetailPage = ({
 
       {/* Header Info */}
       <div style={styles.header}>
-        {feedback?.coverSourceUrl && <TikTokPhotoCredit videoUrl={feedback.coverSourceUrl} />}
+        {coverSourceUrl && <TikTokPhotoCredit videoUrl={coverSourceUrl} />}
         {recipe.source && <p style={{ margin: '0 0 8px', color: culinaryPalette.textMuted, fontSize: 13 }}>{recipe.source === 'themealdb' ? 'Source: TheMealDB' : recipe.source === 'community' ? 'Community recipe' : 'AI-generated suggestion'}</p>}
         <div style={styles.titleRow}>
           <h1 style={styles.title}>{recipe.title}</h1>

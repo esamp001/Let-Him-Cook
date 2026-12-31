@@ -6,7 +6,7 @@ import type { PublishedStepRow } from './interfaces/PublishedStepRow.js';
 
 export const listPublishedCommunityRecipes = async (): Promise<BrowseRecipe[]> => {
   const recipeRows = await db<PublishedRecipeRow>('community_recipes')
-    .select('id', 'title', 'description', 'cuisine', 'image_url', 'source_url', 'cooking_time_minutes', 'difficulty')
+    .select('id', 'title', 'description', 'cuisine', 'image_url', 'is_tiktok_cover', 'source_url', 'cooking_time_minutes', 'difficulty')
     .where('status', 'published')
     .andWhere('source', 'community');
 
@@ -38,5 +38,6 @@ export const listPublishedCommunityRecipes = async (): Promise<BrowseRecipe[]> =
     steps: stepRows.filter((step) => step.recipe_id === recipe.id && step.instruction.trim().length > 0).map((step) => step.instruction.trim()),
     source: 'community' as const,
     sourceUrl: recipe.source_url,
+    coverSourceUrl: recipe.is_tiktok_cover ? recipe.source_url : null,
   })).filter((recipe) => recipe.title.trim().length > 0 && recipe.ingredients.length > 0 && recipe.steps.length > 0);
 };

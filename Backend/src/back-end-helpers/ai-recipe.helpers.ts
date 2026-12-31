@@ -212,6 +212,7 @@ export const toExternalChatRecipe = ({ communityRecipe, ...externalRecipe }: Ext
     recommendationReason: communityRecipe ? 'Shared by the Let Him Cook community.' : 'Found in TheMealDB using your cooking plan.',
     source: communityRecipe ? 'community' as const : 'themealdb' as const,
     sourceUrl: communityRecipe?.sourceUrl ?? null,
+    coverSourceUrl: communityRecipe?.coverSourceUrl ?? null,
     alreadyHave: ingredients.filter(({ name }) => isAvailable(name)),
     missingIngredients: ingredients.filter(({ name, optional }) => !optional && !isAvailable(name)),
     imageUrl: externalRecipe.imageUrl,

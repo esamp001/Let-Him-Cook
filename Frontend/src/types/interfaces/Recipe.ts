@@ -13,4 +13,5 @@ export interface Recipe {
   steps: string[];
   source?: 'themealdb' | 'community' | 'ai-generated';
   sourceUrl?: string | null;
+  coverSourceUrl?: string | null;
 }

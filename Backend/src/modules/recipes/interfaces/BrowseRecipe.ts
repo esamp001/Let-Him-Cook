@@ -10,4 +10,6 @@ export interface BrowseRecipe {
   steps: string[];
   source: 'themealdb' | 'community';
   sourceUrl: string | null;
+  // The TikTok to credit while the photo is its cover.
+  coverSourceUrl: string | null;
 }

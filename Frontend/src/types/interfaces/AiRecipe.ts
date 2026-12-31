@@ -14,4 +14,5 @@ export interface AiRecipe {
   imageUrl?: string | null;
   source?: Recipe['source'];
   sourceUrl?: string | null;
+  coverSourceUrl?: string | null;
 }

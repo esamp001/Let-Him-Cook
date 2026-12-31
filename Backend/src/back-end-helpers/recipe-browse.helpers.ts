@@ -19,6 +19,7 @@ export const toMealDbBrowseRecipe = (recipe: ExternalRecipe): BrowseRecipe => ({
   steps: recipe.steps,
   source: 'themealdb',
   sourceUrl: null,
+  coverSourceUrl: null,
 });
 
 /**

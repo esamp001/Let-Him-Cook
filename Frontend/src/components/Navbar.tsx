@@ -6,6 +6,7 @@ import { ChefHatIcon } from './ChefHatIcon';
 import { UserAvatar } from './UserAvatar';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { buildLoginPath } from '../front-end-helpers/auth-redirect.helpers';
+import { readSavedShoppingList } from '../front-end-helpers/shopping-list.helpers';
 import type { NavbarProps } from '../types/interfaces/NavbarProps';
 import { culinaryPalette } from '../theme/themeConfig';
 import './Navbar.css';
@@ -85,22 +86,7 @@ export const Navbar = ({ shoppingListCount = 0 }: NavbarProps) => {
     }
   };
 
-  const handleUserMenuClick: MenuProps['onClick'] = async ({ key }) => {
-    if (key === 'my-recipes' || key === 'moderation') {
-      navigate(key === 'my-recipes' ? '/My-Recipes' : '/Moderation');
-      return;
-    }
-
-    if (key === 'sign-out-all') {
-      Modal.confirm({
-        title: 'Sign out of all devices?',
-        content: 'This signs you out everywhere, including this browser.',
-        okText: 'Sign out everywhere',
-        onOk: handleSignOutAllDevices,
-      });
-      return;
-    }
-
+  const handleSignOut = async () => {
     try {
       await signOut();
       message.success('You are signed out.');
@@ -108,6 +94,39 @@ export const Navbar = ({ shoppingListCount = 0 }: NavbarProps) => {
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Unable to sign out.');
     }
+  };
+
+  const handleUserMenuClick: MenuProps['onClick'] = async ({ key }) => {
+    if (key === 'my-recipes' || key === 'moderation') {
+      navigate(key === 'my-recipes' ? '/My-Recipes' : '/Moderation');
+      return;
+    }
+
+    const hasWaitingChanges = Boolean(currentUser && readSavedShoppingList(currentUser.id)?.changes.length);
+    const waitingChangesWarning = 'Some shopping list changes have not been sent yet. Signing out now deletes them.';
+
+    if (key === 'sign-out-all') {
+      Modal.confirm({
+        title: 'Sign out of all devices?',
+        content: `This signs you out everywhere, including this browser.${hasWaitingChanges ? ` ${waitingChangesWarning}` : ''}`,
+        okText: 'Sign out everywhere',
+        onOk: handleSignOutAllDevices,
+      });
+      return;
+    }
+
+    if (hasWaitingChanges) {
+      Modal.confirm({
+        title: 'Sign out and lose changes?',
+        content: waitingChangesWarning,
+        okText: 'Sign out',
+        okType: 'danger',
+        onOk: handleSignOut,
+      });
+      return;
+    }
+
+    await handleSignOut();
   };
 
   const isHome = path === '/' || path === '/home';

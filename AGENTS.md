@@ -353,6 +353,7 @@ For the MVP, use ingredient matching as the primary sort. Authenticated reaction
 
 - My Recipes, saved recipes (favorites), the shopping list, and chat conversations belong to the signed-in user and are stored in PostgreSQL: `community_recipes.author_user_id`, `saved_recipes`, `shopping_list_items`, and `chat_conversations`. Each has a `user_id` foreign key with `ON DELETE CASCADE`, so deleting an account deletes its data.
 - Backend modules: `community` (`/api/v1/community`), `favorites` (`/api/v1/favorites`), `shopping-list` (`/api/v1/shopping-list/items`), and `conversations` (`/api/v1/conversations`). All are protected by `requireAuth`.
+- The shopping list also lives on the device, so it works without data (ADR 0032). `useShoppingList` saves each change first and sends it later. `Frontend/public/service-worker.js` keeps only the app's own files and fonts; it must never keep API replies. Signing out removes the saved list.
 - Signed-out visitors can browse and chat. Saving recipes, favorites, the shopping list, and chat history show a sign-in prompt (`SignInPrompt`) and return the user to the page afterwards. Chats started as a guest are saved to the account when the user signs in.
 
 ### Roles

@@ -1,0 +1,10 @@
+{
+  "name": "Let Him Cook",
+  "short_name": "Let Him Cook",
+  "start_url": "/Home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F5",
+  "theme_color": "#0D3B2E",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -738,3 +738,36 @@ TikTok videos get the same play button over the recipe's photo, which is the vid
 - On 2026-12-31, 442 of 581 videos had the large thumbnail and 113 only the smaller one, which looks softer on a computer.
 - The other 26 had no thumbnail, and YouTube reported all of them as removed or private. They show the message, but their cards keep the **Video** tag, because the app learns this only when the recipe opens.
 - A TikTok recipe whose owner chose another photo shows that photo on the video, not a picture from the video.
+
+## ADR 0032: Keep the shopping list working without data
+
+**Status:** Accepted  
+**Date:** 2026-12-31
+
+**Context:** The user follows the shopping list in stores without mobile data and cannot cross items off, because every tap waits for the server. If the phone closes or refreshes the page, the list cannot be opened at all.
+
+**Decision:** Keep the app and the signed-in user's shopping list on the device. Crossing off, adding, removing, and clearing work at once. Each change is saved on the device and sent when the app is open and has data.
+
+- **Opening without data:** a service worker (`Frontend/public/service-worker.js`) keeps the app's own files and fonts on the device, so `/Shopping-List` opens offline. It runs only in the built app, not in development, and never keeps API replies. With a weak signal, the saved app opens after 3 seconds. The list and the user it belongs to are saved separately.
+- **What the user sees:** a short line above the list says how many changes are waiting, and disappears once they are sent. Taps no longer show an error when there is no connection.
+- **New items:** the device creates the item's ID, and the server ignores an ID it already has. Sending an item twice cannot create a duplicate. The server never changes an item that belongs to another user.
+- **Changes on two devices:** only the user's own changes are sent, so items added on another device stay. If both devices change the same item, the change sent last wins. A change to an item that was removed elsewhere is dropped.
+- **Clear all:** removes only the items shown on this device, not ones added elsewhere in the meantime.
+- **Same name:** today's rule stays. An item whose name is already on the list in the account is not added again.
+- **Sign-in:** having no connection no longer looks like being signed out. If the sign-in has expired, the waiting changes are kept until the same user signs in again.
+- **Signing out:** removes the list from the device. If changes are still waiting, the app warns first that they will be lost.
+- **Home Screen:** a web app manifest lets phones add the app to the Home Screen.
+- **Not included:** chat, recipes, and saved recipes still need data. Changes are not sent while the app is closed.
+
+**Alternatives considered:**
+
+- **Send the whole list later:** simplest, but it would delete items added on another device.
+- **Make a phone app:** has the most dependable storage, but needs app stores and a second version, and still needs one of the other two ways to send changes.
+- **Only crossing off without data:** smaller, but adding an item in the store would still fail.
+
+**Consequences:**
+
+- The user must open the app once with data, signed in, before going out.
+- On an iPhone, Safari may delete the saved copy after about a week without use, unless the app is added to the Home Screen.
+- Anyone who can open the browser on the device can see the saved list until the user signs out.
+- After an update, a device may show the previous version of the app once before it loads the new one.

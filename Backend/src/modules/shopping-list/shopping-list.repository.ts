@@ -13,7 +13,11 @@ export const listShoppingItems = async (userId: string): Promise<ShoppingListIte
 export const insertShoppingItems = async (userId: string, items: NewShoppingListItem[]): Promise<void> => {
   if (items.length === 0) return;
 
-  await db('shopping_list_items').insert(items.map((item) => ({ id: randomUUID(), user_id: userId, name: item.name, quantity: item.quantity })));
+  await db('shopping_list_items')
+    .insert(items.map((item) => ({ id: item.id ?? randomUUID(), user_id: userId, name: item.name, quantity: item.quantity })))
+    // An ID that is already used stays as it is, even when it belongs to another user.
+    .onConflict('id')
+    .ignore();
 };
 
 export const updateShoppingItem = async (userId: string, itemId: string, checked: boolean): Promise<number> => {

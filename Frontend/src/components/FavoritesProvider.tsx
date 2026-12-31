@@ -5,6 +5,7 @@ import { FavoritesContext } from '../context/FavoritesContext';
 import { buildLoginPath } from '../front-end-helpers/auth-redirect.helpers';
 import { getCanonicalRecipeKey, isSameRecipeId } from '../front-end-helpers/favorites.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useIsOnline } from '../hooks/useIsOnline';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { ProviderProps } from '../types/interfaces/ProviderProps';
 import type { Recipe } from '../types/interfaces/Recipe';
@@ -12,6 +13,7 @@ import type { SavedRecipe } from '../types/interfaces/SavedRecipe';
 
 export const FavoritesProvider = ({ children }: ProviderProps) => {
   const { currentUser } = useCurrentUser();
+  const isOnline = useIsOnline();
   const navigate = useNavigate();
   const location = useLocation();
   const [favorites, setFavorites] = useState<SavedRecipe[]>([]);
@@ -46,6 +48,9 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
       return;
     }
 
+    // They load once there is a connection.
+    if (!isOnline) return;
+
     const loadFavorites = async () => {
       try {
         const apiResponse = await fetch('/api/v1/favorites');
@@ -62,7 +67,7 @@ export const FavoritesProvider = ({ children }: ProviderProps) => {
     };
 
     void loadFavorites();
-  }, [userId]);
+  }, [isOnline, userId]);
 
   const isFavorite = useCallback((recipeId: string) => favorites.some((favorite) => isSameRecipeId(favorite.recipeKey, recipeId)), [favorites]);
 

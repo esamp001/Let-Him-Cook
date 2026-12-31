@@ -8,6 +8,11 @@ import { culinaryTheme } from './theme/themeConfig';
 import './index.css';
 import App from './App.tsx';
 
+// Development always loads fresh files, so only the built app is kept on the device.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/service-worker.js');
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

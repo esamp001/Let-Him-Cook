@@ -17,6 +17,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import { buildLoginPath } from './front-end-helpers/auth-redirect.helpers';
 import { emptyRecipeSource } from './front-end-helpers/recipe-import.helpers';
 import { useCurrentUser } from './hooks/useCurrentUser';
+import { useIsOnline } from './hooks/useIsOnline';
 import { useShoppingList } from './hooks/useShoppingList';
 import type { CuisinePreference, FallbackChoice } from './types/ai';
 import type { ApiResponse } from './types/interfaces/ApiResponse';
@@ -89,7 +90,8 @@ function App() {
   const isChatPage = location.pathname.toLowerCase().startsWith('/chat');
   const { currentUser } = useCurrentUser();
   const userId = currentUser?.id;
-  const { shoppingList, addShoppingItems, toggleShoppingItem, deleteShoppingItem, clearShoppingList } = useShoppingList();
+  const isOnline = useIsOnline();
+  const { shoppingList, waitingChangeCount, isListUnavailable, addShoppingItems, toggleShoppingItem, deleteShoppingItem, clearShoppingList } = useShoppingList();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   // Kept here so leaving Add recipe does not lose text that used a link import.
@@ -107,6 +109,7 @@ function App() {
   const [chatError, setChatError] = useState<string | null>(null);
   // Read inside the sign-in effect so a guest's chats can be saved to the new account without re-running it.
   const conversationsRef = useRef(conversations);
+  const loadedConversationsUserId = useRef<string | null>(null);
 
   useEffect(() => {
     conversationsRef.current = conversations;
@@ -118,8 +121,12 @@ function App() {
       setConversations([]);
       setChatMessages([]);
       setActiveConversationId(null);
+      loadedConversationsUserId.current = null;
       return;
     }
+
+    // They load once there is a connection, and not again each time it returns.
+    if (!isOnline || loadedConversationsUserId.current === userId) return;
 
     const loadConversations = async () => {
       try {
@@ -140,13 +147,14 @@ function App() {
         }
 
         setConversations(response.data.conversations);
+        loadedConversationsUserId.current = userId;
       } catch (error) {
         message.error(error instanceof Error ? error.message : 'Unable to load your conversations.');
       }
     };
 
     void loadConversations();
-  }, [userId]);
+  }, [isOnline, userId]);
 
   // Another user must not see this text.
   useEffect(() => {
@@ -354,12 +362,12 @@ function App() {
       return;
     }
 
-    void addShoppingItems(items.map(({ name, quantity }) => ({ name, quantity })));
+    addShoppingItems(items);
   };
 
   // Add custom shopping item
   const handleAddCustomShoppingItem = (name: string, quantity: string) => {
-    void addShoppingItems([{ name, quantity }]);
+    addShoppingItems([{ name, quantity }]);
   };
 
   const handleExploreRecipes = () => {
@@ -449,6 +457,8 @@ function App() {
             element={
               <ShoppingListPage
                 items={shoppingList}
+                waitingChangeCount={waitingChangeCount}
+                isListUnavailable={isListUnavailable}
                 onToggleItem={toggleShoppingItem}
                 onDeleteItem={deleteShoppingItem}
                 onClearAll={clearShoppingList}

@@ -4,6 +4,7 @@ import { buildAuthLink, buildVerificationEmail, escapeHtml } from '../src/back-e
 import { toAuthUser } from '../src/back-end-helpers/auth-user.helpers.js';
 import { canSubmitForReview, getNextModerationStatus, shouldFlagForReview } from '../src/back-end-helpers/community-moderation.helpers.js';
 import { getNewShoppingItems } from '../src/back-end-helpers/shopping-list.helpers.js';
+import { addShoppingItemsRequestSchema } from '../src/modules/shopping-list/shopping-list.schemas.js';
 
 test('moderators can only move recipes along the allowed lifecycle', () => {
   assert.equal(getNextModerationStatus('approve', 'pending_review'), 'published');
@@ -38,6 +39,14 @@ test('shopping list additions skip names already listed, ignoring case', () => {
   ]);
 
   assert.deepEqual(newItems.map((item) => item.name), ['Onion']);
+});
+
+test('shopping list items may bring an ID from the device, but only a valid one', () => {
+  const id = '3f0c1f0e-6a55-4c1e-9d0c-0f6a5f1f2b11';
+
+  assert.equal(addShoppingItemsRequestSchema.parse({ items: [{ id, name: 'Eggs' }] }).items[0]?.id, id);
+  assert.equal(addShoppingItemsRequestSchema.safeParse({ items: [{ name: 'Eggs' }] }).success, true);
+  assert.equal(addShoppingItemsRequestSchema.safeParse({ items: [{ id: '1', name: 'Eggs' }] }).success, false);
 });
 
 test('account emails escape user names and carry the token in the link', () => {

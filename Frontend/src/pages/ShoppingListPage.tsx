@@ -40,6 +40,11 @@ const styles: Record<string, CSSProperties> = {
     height: 42,
     fontWeight: 600
   },
+  waitingNote: {
+    margin: '-12px 0 16px',
+    fontSize: 14,
+    color: culinaryPalette.textMuted
+  },
   itemsCard: {
     backgroundColor: culinaryPalette.surface,
     borderRadius: 16,
@@ -150,6 +155,8 @@ const styles: Record<string, CSSProperties> = {
 
 const ShoppingListPage = ({
   items,
+  waitingChangeCount,
+  isListUnavailable,
   onToggleItem,
   onDeleteItem,
   onClearAll,
@@ -226,6 +233,12 @@ const ShoppingListPage = ({
           </div>
         </div>
 
+        <div role="status">
+          {waitingChangeCount > 0 && (
+            <p style={styles.waitingNote}>{waitingChangeCount === 1 ? '1 change' : `${waitingChangeCount} changes`} will be sent when you have data.</p>
+          )}
+        </div>
+
         {/* Shopping Items List */}
         {items.length > 0 ? (
           <div style={styles.itemsCard}>
@@ -264,7 +277,7 @@ const ShoppingListPage = ({
         ) : (
           <div style={styles.emptyCard}>
             <Empty
-              description="Your shopping list is empty"
+              description={isListUnavailable ? 'Your shopping list could not be loaded. It will appear when you have data.' : 'Your shopping list is empty'}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
             >
               <Button

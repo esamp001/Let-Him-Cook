@@ -27,14 +27,14 @@ const loadYouTubeApi = (): Promise<YouTubeApi> => {
 };
 
 // Puts YouTube's player in the element with containerRef. The player is null until it is ready.
-export const useYouTubePlayer = (videoId: string) => {
+export const useYouTubePlayer = (videoId: string | null) => {
   // State instead of a ref object, because a full-screen panel adds its content after the first render.
   const [container, containerRef] = useState<HTMLDivElement | null>(null);
   const [player, setPlayer] = useState<YouTubeApiPlayer | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
-    if (!container) return;
+    if (!container || !videoId) return;
 
     let isCurrent = true;
     let apiPlayer: YouTubeApiPlayer | null = null;

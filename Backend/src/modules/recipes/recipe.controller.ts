@@ -1,9 +1,12 @@
 import type { RequestHandler } from 'express';
+import { canViewRecipe } from '../../back-end-helpers/community-moderation.helpers.js';
 import { filterBrowseRecipes, toMealDbBrowseRecipe } from '../../back-end-helpers/recipe-browse.helpers.js';
 import { getPopularRecipes, getSearchSuggestions, sortByMostSaved } from '../../back-end-helpers/recipe-popularity.helpers.js';
+import { getTikTokVideoId } from '../../back-end-helpers/tiktok.helpers.js';
+import { findRecipeRow, listRecipeStepTimes } from '../community/community.repository.js';
 import { listRecipeSaveCounts } from '../favorites/favorites.repository.js';
 import { listPublishedCommunityRecipes } from './recipe.repository.js';
-import { browseRecipeQuerySchema, mealDbRecipeIdParamsSchema } from './recipe.schemas.js';
+import { browseRecipeQuerySchema, stepTimesParamsSchema } from './recipe.schemas.js';
 import { listTheMealDbRecipes } from './themealdb.client.js';
 import { findTutorialStepTimes } from './tutorial-step-time.repository.js';
 import type { BrowseRecipe } from './interfaces/BrowseRecipe.js';
@@ -106,13 +109,14 @@ export const listSaveCounts: RequestHandler = async (_request, response, next) =
 };
 
 export const listStepTimes: RequestHandler = async (request, response, next) => {
-  const parsedParams = mealDbRecipeIdParamsSchema.safeParse(request.params);
+  const { authUser } = response.locals;
+  const parsedParams = stepTimesParamsSchema.safeParse(request.params);
 
   if (!parsedParams.success) {
     response.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Step times are only available for recipes from TheMealDB.',
+        message: 'The recipe ID is not valid.',
       },
     });
     return;
@@ -123,7 +127,29 @@ export const listStepTimes: RequestHandler = async (request, response, next) => 
   let tutorial: TutorialStepTimes = { videoId: null, stepTimes: [] };
 
   try {
-    tutorial = await findTutorialStepTimes(recipeId);
+    if (recipeId.source === 'themealdb') {
+      tutorial = await findTutorialStepTimes(recipeId.id);
+    } else {
+      const recipe = await findRecipeRow(recipeId.id);
+
+      // A recipe that the visitor may not see answers 404, so recipe IDs cannot be probed.
+      if (!recipe || !canViewRecipe(recipe, authUser)) {
+        response.status(404).json({
+          error: {
+            code: 'RECIPE_NOT_FOUND',
+            message: 'This recipe was not found.',
+          },
+        });
+        return;
+      }
+
+      const steps = await listRecipeStepTimes(recipeId.id);
+      const stepTimes = steps.flatMap(({ instruction, position, video_start_seconds: startSeconds }) => (
+        startSeconds === null ? [] : [{ position, text: instruction, startSeconds: Number(startSeconds) }]
+      ));
+
+      tutorial = { videoId: stepTimes.length > 0 ? getTikTokVideoId(recipe.source_url) : null, stepTimes };
+    }
 
     response.status(200).json({ data: tutorial });
   } catch (error) {

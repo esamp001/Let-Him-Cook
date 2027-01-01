@@ -18,9 +18,21 @@ export const browseRecipeQuerySchema = z.object({
 });
 
 // Chat recipes have TheMealDB's plain number as their ID, and the catalog adds the source.
-export const mealDbRecipeIdParamsSchema = z.object({
-  recipeId: z.string().regex(/^(themealdb:)?\d{1,10}$/).transform((recipeId) => recipeId.replace('themealdb:', '')),
+export const stepTimesParamsSchema = z.object({
+  recipeId: z.union([
+    z.string().regex(/^(themealdb:)?\d{1,10}$/).transform((recipeId) => ({ source: 'themealdb' as const, id: recipeId.replace('themealdb:', '') })),
+    z.string().startsWith('community:').transform((recipeId) => recipeId.replace('community:', '')).pipe(z.string().uuid()).transform((id) => ({ source: 'community' as const, id })),
+  ]),
 });
+
+const maxStepTimeSeconds = 3 * 60 * 60;
+
+export const stepTimesSchema = z.array(z.object({
+  position: z.number().int().min(0),
+  text: z.string().min(1).max(5_000),
+  // Kept in tenths of a second.
+  startSeconds: z.number().min(0).max(maxStepTimeSeconds).transform((seconds) => Math.round(seconds * 10) / 10),
+})).max(200).refine((stepTimes) => new Set(stepTimes.map(({ position }) => position)).size === stepTimes.length, 'Mark each step once.');
 
 // Wiktionary groups definitions by language code; only Tagalog ("tl") is used.
 export const wiktionaryResponseSchema = z.object({

@@ -1,11 +1,11 @@
-import type { TutorialStepTimes } from './TutorialStepTimes';
+import type { StepVideo } from './StepVideo';
 
 export interface StepTimeEditorProps {
-  mealId: string;
-  videoId: string;
+  video: StepVideo;
   title: string;
   steps: string[];
-  tutorial: TutorialStepTimes | null;
-  onSave: (tutorial: TutorialStepTimes) => void;
+  // The time of every step in seconds, or null for a step without one.
+  initialTimes: (number | null)[];
+  onSave: (startTimes: (number | null)[]) => Promise<void> | void;
   onClose: () => void;
 }

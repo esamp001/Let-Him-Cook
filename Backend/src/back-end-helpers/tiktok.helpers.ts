@@ -46,3 +46,15 @@ export const getTikTokPostUrl = (value: string): string | null => {
 
   return mobileVideo ? `https://www.tiktok.com/@/video/${mobileVideo[1]}` : null;
 };
+
+/**
+ * Name: getTikTokVideoId.
+ * Returns: The video's number, or null when the link does not name a video.
+ * Parameters: value, a TikTok link, or null for a recipe without one.
+ * Description: Finds the video that a recipe's step times belong to. Photo posts and short links have none.
+ */
+export const getTikTokVideoId = (value: string | null): string | null => {
+  const postUrl = value && getTikTokPostUrl(value);
+
+  return postUrl ? postUrl.match(/\/video\/(\d+)$/)?.[1] ?? null : null;
+};

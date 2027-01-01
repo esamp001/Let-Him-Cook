@@ -1,4 +1,5 @@
 import type { StepClip } from '../types/interfaces/StepClip';
+import type { StepVideo } from '../types/interfaces/StepVideo';
 import type { TutorialStepTimes } from '../types/interfaces/TutorialStepTimes';
 
 /**
@@ -12,7 +13,7 @@ export const getMealDbRecipeId = (recipeId: string): string | null => recipeId.m
 /**
  * Name: getStepStartTimes.
  * Returns: The start time of every step in seconds, or null for a step without a usable time.
- * Parameters: steps of the recipe on screen; videoId of its tutorial; tutorial, the saved times, or null while they load.
+ * Parameters: steps of the recipe on screen; videoId of its YouTube or TikTok video; tutorial, the saved times, or null while they load.
  * Description: Ignores a time when the video or the step's text has changed, because it could show the wrong moment.
  */
 export const getStepStartTimes = (steps: string[], videoId: string | null, tutorial: TutorialStepTimes | null): (number | null)[] => (
@@ -36,6 +37,14 @@ export const getStepClips = (startTimes: (number | null)[]): (StepClip | null)[]
     startSeconds === null ? null : { startSeconds, endSeconds: moments.find((moment) => moment > startSeconds) ?? null }
   ));
 };
+
+/**
+ * Name: getVideoPlatformName.
+ * Returns: The name to show for the video's site.
+ * Parameters: platform of the video.
+ * Description: Names the right site in messages about a video that does not play.
+ */
+export const getVideoPlatformName = (platform: StepVideo['platform']): string => (platform === 'tiktok' ? 'TikTok' : 'YouTube');
 
 /**
  * Name: formatVideoTime.

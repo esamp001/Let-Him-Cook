@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ingredientDrawingSchema, tikTokUrlSchema } from '../recipes/recipe.schemas.js';
+import { ingredientDrawingSchema, stepTimesSchema, tikTokUrlSchema } from '../recipes/recipe.schemas.js';
 
 export const communityRecipeStatusSchema = z.enum(['private', 'pending_review', 'published', 'needs_review', 'unpublished', 'rejected']);
 export const recipeReactionSchema = z.enum(['helpful', 'not_helpful']);
@@ -35,6 +35,11 @@ export const recipePhotoLinkRequestSchema = z.object({
 
 export const recipeCoverRequestSchema = z.object({
   importId: z.string().uuid(),
+});
+
+export const recipeStepTimesRequestSchema = z.object({
+  videoId: z.string().regex(/^\d{1,30}$/),
+  stepTimes: stepTimesSchema,
 });
 
 export const recipeReactionRequestSchema = z.object({

@@ -6,10 +6,12 @@ import { getTikTokPostUrl } from '../../back-end-helpers/tiktok.helpers.js';
 import { db } from '../../database/knex.js';
 import type { PublishedIngredientRow } from '../recipes/interfaces/PublishedIngredientRow.js';
 import type { PublishedStepRow } from '../recipes/interfaces/PublishedStepRow.js';
+import type { TutorialStepTime } from '../recipes/interfaces/TutorialStepTime.js';
 import type { NewCommunityRecipe, RecipeReaction, ReportReason } from './community.types.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { CommunityRecipeRow } from './interfaces/CommunityRecipeRow.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
+import type { RecipeStepTimeRow } from './interfaces/RecipeStepTimeRow.js';
 import type { SavedRecipePhoto } from './interfaces/SavedRecipePhoto.js';
 import type { UploadedPhotoRow } from './interfaces/UploadedPhotoRow.js';
 
@@ -169,6 +171,24 @@ export const deleteRecipePhoto = async (recipeId: string): Promise<string | null
     await transaction('community_recipes').where({ id: recipeId }).update({ image_url: null, is_tiktok_cover: false, updatedAt: transaction.fn.now() });
 
     return oldFileKey;
+  });
+};
+
+export const listRecipeStepTimes = async (recipeId: string): Promise<RecipeStepTimeRow[]> => {
+  return db('community_recipe_steps')
+    .select<RecipeStepTimeRow[]>('instruction', 'position', 'video_start_seconds')
+    .where({ recipe_id: recipeId })
+    .orderBy('position');
+};
+
+// Replaces every time of the recipe, so a cleared step loses its old time.
+export const replaceRecipeStepTimes = async (recipeId: string, stepTimes: TutorialStepTime[]): Promise<void> => {
+  await db.transaction(async (transaction) => {
+    await transaction('community_recipe_steps').where({ recipe_id: recipeId }).update({ video_start_seconds: null });
+
+    for (const { position, startSeconds } of stepTimes) {
+      await transaction('community_recipe_steps').where({ recipe_id: recipeId, position }).update({ video_start_seconds: startSeconds });
+    }
   });
 };
 

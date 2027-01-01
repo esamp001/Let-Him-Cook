@@ -16,12 +16,14 @@ import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
 import { getCookingSteps } from '../front-end-helpers/cooking-step.helpers';
 import { getYouTubeVideoId } from '../front-end-helpers/recipe-video.helpers';
 import { getMealDbRecipeId, getStepClips, getStepStartTimes } from '../front-end-helpers/step-time.helpers';
-import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
+import { getTikTokVideoId, isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
+import { useStepTimeRequests } from '../hooks/useStepTimeRequests';
 import { useCookingTimers } from '../hooks/useCookingTimers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useFavorites } from '../hooks/useFavorites';
 import { useRecipeFeedback } from '../hooks/useRecipeFeedback';
 import { useTutorialStepTimes } from '../hooks/useTutorialStepTimes';
+import type { StepVideo } from '../types/interfaces/StepVideo';
 import type { ShoppingItem } from '../types/interfaces/ShoppingItem';
 import type { RecipeDetailPageProps } from '../types/interfaces/RecipeDetailPageProps';
 import type { RecipePhotoResult } from '../types/interfaces/RecipePhotoResult';
@@ -290,10 +292,23 @@ const RecipeDetailPage = ({
   const youTubeVideoId = recipe.videoUrl ? getYouTubeVideoId(recipe.videoUrl) : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
   const { currentUser } = useCurrentUser();
-  // Only TheMealDB's tutorials have step times.
+  // TheMealDB's YouTube tutorials and the TikToks of community recipes can have step times.
   const tutorialMealId = youTubeVideoId ? getMealDbRecipeId(recipe.id) : null;
-  const { tutorial, setTutorial } = useTutorialStepTimes(tutorialMealId);
-  const stepClips = useMemo(() => getStepClips(getStepStartTimes(recipe.steps, youTubeVideoId, tutorial)), [recipe, youTubeVideoId, tutorial]);
+  const tikTokVideoId = tikTokUrl && communityRecipeId ? getTikTokVideoId(tikTokUrl) : null;
+  const clipVideo: StepVideo | null = youTubeVideoId ? { platform: 'youtube', id: youTubeVideoId } : tikTokVideoId ? { platform: 'tiktok', id: tikTokVideoId } : null;
+  const clipVideoId = clipVideo?.id ?? null;
+  const { tutorial, setTutorial } = useTutorialStepTimes(tutorialMealId ?? (tikTokVideoId && recipe.id));
+  const { saveStepTimes } = useStepTimeRequests();
+  const startTimes = useMemo(() => getStepStartTimes(recipe.steps, clipVideoId, tutorial), [recipe, clipVideoId, tutorial]);
+  const stepClips = useMemo(() => getStepClips(startTimes), [startTimes]);
+
+  const handleSaveStepTimes = async (newTimes: (number | null)[]) => {
+    if (!clipVideoId) return;
+
+    const saveUrl = tutorialMealId ? `/api/v1/moderation/tutorials/${tutorialMealId}/step-times` : `/api/v1/community/recipes/${communityRecipeId}/step-times`;
+    setTutorial(await saveStepTimes(saveUrl, clipVideoId, recipe.steps, newTimes));
+    toast.success('Step times saved.');
+  };
   const [isMarkingSteps, setIsMarkingSteps] = useState(false);
   const { feedback, setFeedback } = useRecipeFeedback(communityRecipeId);
   // The feedback is newer than a saved copy of the recipe, but the credit must also show when it cannot load.
@@ -460,6 +475,15 @@ const RecipeDetailPage = ({
               title={recipe.title}
               coverUrl={imageUrl}
             />
+            {tikTokVideoId && feedback?.isOwner && (
+              <Button
+                icon={<FieldTimeOutlined />}
+                onClick={() => setIsMarkingSteps(true)}
+                style={styles.markStepsButton}
+              >
+                Mark video steps
+              </Button>
+            )}
           </div>
         )}
         <div style={{ ...styles.grid, ...(tikTokUrl ? styles.gridBesideVideo : {}) }}>
@@ -540,14 +564,13 @@ const RecipeDetailPage = ({
         </div>
       )}
 
-      {isMarkingSteps && tutorialMealId && youTubeVideoId && (
+      {isMarkingSteps && clipVideo && (
         <StepTimeEditor
-          mealId={tutorialMealId}
-          videoId={youTubeVideoId}
+          video={clipVideo}
           title={recipe.title}
           steps={recipe.steps}
-          tutorial={tutorial}
-          onSave={setTutorial}
+          initialTimes={startTimes}
+          onSave={handleSaveStepTimes}
           onClose={() => setIsMarkingSteps(false)}
         />
       )}
@@ -561,6 +584,7 @@ const RecipeDetailPage = ({
           cookingTimers={cookingTimers}
           tikTokUrl={tikTokUrl}
           youTubeVideoId={youTubeVideoId}
+          clipVideo={clipVideo}
           stepClips={stepClips}
           onStepChange={setCookingStepIndex}
           onClose={() => navigate(-1)}

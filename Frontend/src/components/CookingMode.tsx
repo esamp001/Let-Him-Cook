@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ClockCircleOutlined, CloseOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { Button, Drawer, Grid, Modal } from 'antd';
+import { getVideoPlatformName } from '../front-end-helpers/step-time.helpers';
 import { useElementHeight } from '../hooks/useElementHeight';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { culinaryPalette } from '../theme/themeConfig';
@@ -14,6 +15,8 @@ import { YouTubePlayer } from './YouTubePlayer';
 // YouTube does not allow a smaller player. On a wide screen, the clip's buttons must fit too.
 const minClipHeight = 200;
 const clipControlsHeight = 56;
+// A tall TikTok leaves room for the step's text on a phone.
+const maxTallClipHeight = { narrow: 360, wide: 620 } as const;
 
 const styles: Record<string, CSSProperties> = {
   drawerBody: {
@@ -272,13 +275,13 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const CookingMode = ({ isOpen, title, steps, stepIndex, cookingTimers, tikTokUrl, youTubeVideoId, stepClips, onStepChange, onClose }: CookingModeProps) => {
+export const CookingMode = ({ isOpen, title, steps, stepIndex, cookingTimers, tikTokUrl, youTubeVideoId, clipVideo, stepClips, onStepChange, onClose }: CookingModeProps) => {
   const screens = Grid.useBreakpoint();
   // Also true for most phones on their side, where a drawing above the text would not fit.
   const isWide = Boolean(screens.sm);
   const isScreenOn = useWakeLock(isOpen);
   const [isVideoOpen, setIsVideoOpen] = useState(false);
-  // YouTube loads only after the cook presses play. Later steps then play by themselves.
+  // The video loads only after the cook presses play. Later steps then play by themselves.
   const [hasStartedClips, setHasStartedClips] = useState(false);
   const [hasClipFailed, setHasClipFailed] = useState(false);
   const { elementRef: stageRef, height: stageHeight } = useElementHeight();
@@ -289,7 +292,9 @@ export const CookingMode = ({ isOpen, title, steps, stepIndex, cookingTimers, ti
   const availableDurations = (step?.durations ?? []).filter(({ seconds }) => !timers.some(({ id }) => id === `${stepIndex}-${seconds}`));
   const timerName = step?.ingredients.length ? `Step ${stepIndex + 1}: ${step.ingredients[0].name}` : `Step ${stepIndex + 1}`;
 
-  const hasClipRoom = stageHeight >= (isWide ? minClipHeight + clipControlsHeight : minClipHeight);
+  const isTallClip = clipVideo?.platform === 'tiktok';
+  const tallClipHeight = isWide ? Math.min(stageHeight, maxTallClipHeight.wide) : Math.min(Math.max(stageHeight * 0.6, minClipHeight), maxTallClipHeight.narrow);
+  const hasClipRoom = stageHeight >= (isWide && !isTallClip ? minClipHeight + clipControlsHeight : minClipHeight);
   const clip = hasClipRoom ? stepClips[stepIndex] ?? null : null;
   const isShowingClip = hasStartedClips && clip !== null;
 
@@ -340,20 +345,28 @@ export const CookingMode = ({ isOpen, title, steps, stepIndex, cookingTimers, ti
     </>
   );
 
-  const clipFailure = clip && hasClipFailed && (
+  const clipFailure = clip && clipVideo && hasClipFailed && (
     <p
       role="status"
       style={styles.clipFailure}
     >
-      YouTube isn't playing this video here right now.
+      {getVideoPlatformName(clipVideo.platform)} isn't playing this video here right now.
     </p>
   );
 
-  const stepClipPlayer = hasStartedClips && youTubeVideoId && (
+  const stepClipPlayer = hasStartedClips && clipVideo && (
     <StepClipPlayer
-      videoId={youTubeVideoId}
+      video={clipVideo}
       clip={clip}
       isActive={isOpen && !isVideoOpen}
+      tallHeight={tallClipHeight}
+      endCover={step && (
+        <CookingSceneIllustration
+          key={stepIndex}
+          scene={step.scene}
+          isPaused={isVideoOpen}
+        />
+      )}
       onFail={handleClipFailure}
     />
   );

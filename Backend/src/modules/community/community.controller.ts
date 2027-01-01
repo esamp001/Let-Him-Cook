@@ -2,8 +2,9 @@ import type { RequestHandler } from 'express';
 import { canSubmitForReview, canViewRecipe, shouldFlagForReview } from '../../back-end-helpers/community-moderation.helpers.js';
 import { isPhotoStorageError, type PhotoStorageErrorCode } from '../../back-end-helpers/photo-storage-error.helpers.js';
 import { getPhotoType, isJpegPhoto } from '../../back-end-helpers/recipe-photo.helpers.js';
-import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, deleteRecipePhoto, findRecipeRow, findUploadedPhoto, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, saveReaction, saveRecipePhoto, submitRecipeForReview } from './community.repository.js';
-import { createCommunityRecipeSchema, recipeCoverRequestSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
+import { getTikTokVideoId } from '../../back-end-helpers/tiktok.helpers.js';
+import { countOpenReports, createOwnedRecipe, createReport, deleteRecipe, deleteRecipePhoto, findRecipeRow, findUploadedPhoto, flagRecipeForReview, getRecipeFeedback, listOwnedRecipes, listRecipeStepTimes, replaceRecipeStepTimes, saveReaction, saveRecipePhoto, submitRecipeForReview } from './community.repository.js';
+import { createCommunityRecipeSchema, recipeCoverRequestSchema, recipeIdParamsSchema, recipePhotoLinkRequestSchema, recipeReactionRequestSchema, recipeReportRequestSchema, recipeStepTimesRequestSchema, submitRecipeRequestSchema } from './community.schemas.js';
 import type { CommunityRecipe } from './interfaces/CommunityRecipe.js';
 import type { RecipeFeedback } from './interfaces/RecipeFeedback.js';
 import type { RecipePhotoResult } from './interfaces/RecipePhotoResult.js';
@@ -421,6 +422,67 @@ export const getPhoto: RequestHandler = async (request, response, next) => {
       return;
     }
 
+    next(error);
+  }
+};
+
+export const saveStepTimes: RequestHandler = async (request, response, next) => {
+  const { authUser } = response.locals;
+
+  if (!authUser) {
+    throw new Error('saveStepTimes must run after requireAuth.');
+  }
+
+  const parsedParams = recipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json(invalidRecipeIdError);
+    return;
+  }
+
+  const parsedRequest = recipeStepTimesRequestSchema.safeParse(request.body);
+
+  if (!parsedRequest.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Mark each step once, with a time in the video.',
+      },
+    });
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+  const { videoId, stepTimes } = parsedRequest.data;
+
+  try {
+    const recipe = await findRecipeRow(recipeId);
+
+    if (!recipe || recipe.author_user_id !== authUser.id) {
+      response.status(404).json(recipeNotFoundError);
+      return;
+    }
+
+    const steps = await listRecipeStepTimes(recipeId);
+
+    // The page may show another copy of the recipe. Its times could then belong to another video or step.
+    const isSameRecipe = getTikTokVideoId(recipe.source_url) === videoId && stepTimes.every(({ position, text }) => steps.some((step) => step.position === position && step.instruction === text));
+
+    if (!isSameRecipe) {
+      response.status(409).json({
+        error: {
+          code: 'RECIPE_CHANGED',
+          message: 'This is not the current recipe. Open it again from My recipes, then mark the steps.',
+        },
+      });
+      return;
+    }
+
+    // Only numbers change, so a published recipe does not go back to moderators.
+    await replaceRecipeStepTimes(recipeId, stepTimes);
+
+    response.status(200).json({ data: { videoId: stepTimes.length > 0 ? videoId : null, stepTimes } });
+  } catch (error) {
     next(error);
   }
 };

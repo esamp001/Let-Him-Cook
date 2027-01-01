@@ -1,13 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { CaretRightOutlined, CloseOutlined, DeleteOutlined, PauseOutlined, UndoOutlined } from '@ant-design/icons';
 import { App, Button, Drawer, Grid, Popconfirm } from 'antd';
-import { formatVideoTime, getStepStartTimes } from '../front-end-helpers/step-time.helpers';
-import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
+import { formatVideoTime, getVideoPlatformName } from '../front-end-helpers/step-time.helpers';
+import { useStepVideoPlayer } from '../hooks/useStepVideoPlayer';
 import { culinaryPalette } from '../theme/themeConfig';
-import { youTubePlayerStates } from '../types/youtube';
-import type { ApiResponse } from '../types/interfaces/ApiResponse';
+import { videoPlayerStates } from '../types/step-video';
 import type { StepTimeEditorProps } from '../types/interfaces/StepTimeEditorProps';
-import type { TutorialStepTimes } from '../types/interfaces/TutorialStepTimes';
 
 const styles: Record<string, CSSProperties> = {
   drawerBody: {
@@ -79,6 +77,18 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: 16,
     overflow: 'hidden',
     background: culinaryPalette.primary
+  },
+  // A tall video leaves room for the buttons below it, and on a phone for the first steps too.
+  tallVideo: {
+    alignSelf: 'center',
+    width: 'auto',
+    maxWidth: '100%',
+    height: 'clamp(240px, 42dvh, 620px)',
+    maxHeight: 'none',
+    aspectRatio: '9 / 16'
+  },
+  wideTallVideo: {
+    height: 'clamp(240px, calc(100dvh - 250px), 620px)'
   },
   failure: {
     margin: 0,
@@ -168,12 +178,13 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const StepTimeEditor = ({ mealId, videoId, title, steps, tutorial, onSave, onClose }: StepTimeEditorProps) => {
+export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onClose }: StepTimeEditorProps) => {
   const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isWide = Boolean(screens.md);
-  const { containerRef, player, hasFailed } = useYouTubePlayer(videoId);
-  const [startTimes, setStartTimes] = useState(() => getStepStartTimes(steps, videoId, tutorial));
+  const { containerRef, player, hasFailed, needsPress } = useStepVideoPlayer(video);
+  const platformName = getVideoPlatformName(video.platform);
+  const [startTimes, setStartTimes] = useState(initialTimes);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -185,7 +196,7 @@ export const StepTimeEditor = ({ mealId, videoId, title, steps, tutorial, onSave
 
     const interval = window.setInterval(() => {
       setCurrentTime(player.getCurrentTime());
-      setIsPlaying(player.getPlayerState() === youTubePlayerStates.playing);
+      setIsPlaying(player.getPlayerState() === videoPlayerStates.playing);
     }, 200);
 
     return () => window.clearInterval(interval);
@@ -217,26 +228,7 @@ export const StepTimeEditor = ({ mealId, videoId, title, steps, tutorial, onSave
     setIsSaving(true);
 
     try {
-      const apiResponse = await fetch(`/api/v1/moderation/tutorials/${mealId}/step-times`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          videoId,
-          stepTimes: steps.flatMap((text, position) => {
-            const startSeconds = startTimes[position];
-            return startSeconds === null ? [] : [{ position, text, startSeconds }];
-          }),
-        }),
-      });
-
-      const response = await apiResponse.json() as ApiResponse<TutorialStepTimes>;
-
-      if (!apiResponse.ok || !response.data) {
-        throw new Error(response.error?.message ?? 'Unable to save the step times.');
-      }
-
-      onSave(response.data);
-      message.success('Step times saved.');
+      await onSave(startTimes);
       onClose();
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Unable to save the step times.');
@@ -284,14 +276,22 @@ export const StepTimeEditor = ({ mealId, videoId, title, steps, tutorial, onSave
           <div style={{ ...styles.marker, ...(isWide ? styles.wideMarker : { flex: 'none' }) }}>
             <div
               ref={containerRef}
-              style={styles.video}
+              style={{ ...styles.video, ...(video.platform === 'tiktok' ? { ...styles.tallVideo, ...(isWide ? styles.wideTallVideo : {}) } : {}) }}
             />
             {hasFailed && (
               <p
                 role="status"
                 style={styles.failure}
               >
-                YouTube isn't playing this video here right now.
+                {platformName} isn't playing this video here right now.
+              </p>
+            )}
+            {needsPress && (
+              <p
+                role="status"
+                style={styles.failure}
+              >
+                Press the video to play it.
               </p>
             )}
             <div style={styles.controls}>

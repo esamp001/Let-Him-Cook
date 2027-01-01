@@ -896,7 +896,7 @@ One fixed list of drawing keys is used everywhere. When a recipe is shown, the f
 
 ## ADR 0034: Show the video for each step, with action animations as the fallback
 
-**Status:** Accepted (stages 1 and 2 built; stage 3 waits for its condition)  
+**Status:** Accepted (stages 1 and 2 built; stage 3 built, except suggested times)  
 **Date:** 2027-01-01
 
 **Context:** Cooking mode (ADR 0033) shows food floating above a pot. The user said they cannot picture the action from it, and suggested splitting the video by step. After seeing a mockup, the user chose: show the video first, and use the action animations only when there is no video.
@@ -1025,6 +1025,15 @@ Community recipes can only link to TikTok today, so their owners get nothing to 
 ### Stage 3: TikTok clips
 
 Uses the same marking page and clip rules, with the recipe's owner marking the times. TikTok's player accepts a jump to a second and reports the current time, but has no end time, so the app pauses it. If TikTok does not play on the live site, this stage waits, and TikTok recipes keep the animations.
+
+**Stage 3 as built, 2027-01-02: marking and clips, without suggested times**
+
+- The user chose to start before the iPhone check, because TikTok played on the live site from a computer: 17 of 17 jumps in five videos worked and landed within 0.25 seconds. A real phone, on Wi-Fi and mobile data, must still be checked before release.
+- The owner can mark a private, waiting, or published recipe. Saving answers `409` when the video or a step's text changed, and never sends the recipe back for review. Admins can read the times but not change them.
+- TikTok's player ignores every command unless it starts with autoplay, so the video starts by itself, without sound, when the marking page opens or the cook presses **Play this step**. The sound button is TikTok's own.
+- When the browser refuses autoplay, as an iPhone in Low Power Mode does, "Press the video to play it." shows beside the video. In a test browser, one press was enough and the next step played by itself.
+- TikTok covers a paused video with other videos, so the step's animation covers it when a clip ends. **Replay** plays the clip again.
+- Tested with one real TikTok in a test browser that used the live site's address, because TikTok refuses `localhost`: clips started at the marked time and stopped within 0.4 seconds of the next one.
 
 **Suggested times**
 

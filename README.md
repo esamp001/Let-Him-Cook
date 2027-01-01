@@ -574,6 +574,6 @@ npx wrangler@4 secret put PROXY_SECRET
 ### 14.5 Update the live app
 
 - **Backend:** `git pull`, `npm ci`, `npm run build`, `npm run migrate:latest`, `npm run seed:run`, then `sudo systemctl restart let-him-cook-backend`.
-- **Frontend:** `npm run build`, then `npx wrangler@4 deploy`.
+- **Frontend:** double-click `Frontend/deploy-production.bat`. It runs `npm run build`, then `npx wrangler@4 deploy`, and stops if the build fails. Update the backend first when a change needs both.
 - **Errors:** `sudo journalctl -u let-him-cook-backend -n 100`.
 - **Backups:** copy the output of `pg_dump` off the VPS regularly, because Oracle may reclaim idle free servers. It does not include uploaded photos, so copy the live R2 bucket separately.

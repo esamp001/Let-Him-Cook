@@ -94,7 +94,7 @@ const drawingRules: readonly (readonly [RegExp, IngredientDrawingKey | null])[] 
   [/\b(shrimps?|prawns?|mussels?|squids?|clams?|crabs?|scallops?|oysters?|lobsters?|crayfish|octopus|shellfish|cuttlefish)\b/, 'shellfish'],
   [/\b(\w*fish|salmon|cod|tuna|haddock|mackerel|anchov(y|ies)|sardines?|sea bass|tilapia|trout|halibut|snapper|herring|hake|barramundi|pilchards?)\b(?! balls?)/, 'fish'],
   [/\b(chicken|turkey|duck|goose|hen)\b/, 'poultry'],
-  [/\b(beef|pork|hot ?dogs?|lamb|bacon|ham|sausages?|chorizo|mince|steaks?|veal|goat|venison|kielbasa|prosciutto|pancetta|oxtails?|salami)\b/, 'meat'],
+  [/\b(ground|minced) meat\b|\b(beef|pork|hot ?dogs?|lamb|bacon|ham|sausages?|chorizo|mince|steaks?|veal|goat|venison|kielbasa|prosciutto|pancetta|oxtails?|salami)\b/, 'meat'],
   [/\b(rice|oats|couscous|quinoa|bulgur|barley)\b/, 'rice_grain'],
   [/\b(vanilla beans?|coconut)\b/, null],
   [/\b(beans?|lentils?|peas|chickpeas?|nuts?|almonds?|cashews?|pistachios?|walnuts?|pecans?|peanuts?|hazelnuts?|sesame seeds?)\b/, 'beans_nuts'],
@@ -128,20 +128,26 @@ export const getDrawing = (name: string, savedDrawing?: IngredientDrawingKey | n
 
 /**
  * Name: addDraftDrawings.
- * Returns: The draft's ingredients with the drawing to start from.
+ * Returns: The draft's ingredients with the drawing to start from, and a mark on those that the user should check.
  * Parameters: ingredients, as the API returned them.
- * Description: Uses the AI's English name only where the real name finds nothing, such as for Tagalog names.
+ * Description: Uses the AI's English name only where the real name finds nothing, such as for Tagalog names. A list without any English name was typed by the user, so nothing in it is marked.
  */
-export const addDraftDrawings = (ingredients: DraftIngredient[]): DraftIngredient[] => (
-  ingredients.map((ingredient) => ({ ...ingredient, drawing: findDrawing(ingredient.name) ?? findDrawing(ingredient.englishName ?? '') }))
-);
+export const addDraftDrawings = (ingredients: DraftIngredient[]): DraftIngredient[] => {
+  const isWrittenByAi = ingredients.some(({ englishName }) => englishName);
+
+  return ingredients.map((ingredient) => {
+    const drawing = findDrawing(ingredient.name) ?? findDrawing(ingredient.englishName ?? '');
+
+    return { ...ingredient, drawing, needsCheck: isWrittenByAi && drawing === null };
+  });
+};
 
 /**
  * Name: renameDraftIngredient.
- * Returns: The name and drawing to change.
+ * Returns: The name, drawing, and mark to change.
  * Parameters: ingredient being edited; name, what the owner typed.
- * Description: A new name needs a new drawing, unless the owner picked one.
+ * Description: A new name needs a new drawing, unless the owner picked one. A name that the owner typed needs no check.
  */
 export const renameDraftIngredient = (ingredient: DraftIngredient, name: string): Partial<DraftIngredient> => (
-  ingredient.isDrawingChosen ? { name } : { name, drawing: findDrawing(name) }
+  ingredient.isDrawingChosen ? { name, needsCheck: false } : { name, needsCheck: false, drawing: findDrawing(name) }
 );

@@ -1103,3 +1103,26 @@ To keep them light, they only use CSS that moves, turns, stretches, or fades a p
 
 - People who turn motion off because it makes them unwell still see these drawings move. The motion is small and stays in one place, but there is no way to stop it.
 - Not measured on a real low-end PC.
+
+## ADR 0036: Ask the user about ingredients the app does not know
+
+**Status:** Accepted  
+**Date:** 2027-01-02
+
+**Context:** In a TikTok import, the speech-to-text wrote "safe pa na lang", most likely a misheard "same pan na lang". AI then listed "safe" as an ingredient, and nothing told the user that it was doubtful.
+
+**Decision:** On "Check your recipe", a name that gets no drawing from the app's word rules, in its own words or in AI's English name, shows "Is this an ingredient? Remove it if not." below it. Nothing is removed by itself. The AI instructions also say that pans, tools, and words that are not food are never ingredients.
+
+- The note goes away when the user types a new name or picks a drawing. It is not saved, and it does not stop the user from saving.
+- A list without any English name was typed by the user and read without AI, so nothing in it is marked.
+- The instructions alone are not enough: in six runs of the same video, AI still listed "safe" five times. The note marked it all five times.
+
+**Alternatives considered:**
+
+- **Remove unknown names automatically:** no work for the user, but it could silently delete real food the app does not know, such as puso ng saging or sinigang mix.
+- **Stricter AI instructions only:** the smallest change, but AI still makes the mistake.
+
+**Consequences:**
+
+- Real ingredients without a drawing, such as tofu, chicken liver, and sinigang mix, are marked too. The user leaves them as they are.
+- A misheard word that is also a real food is not marked.

@@ -119,6 +119,11 @@ const styles: Record<string, CSSProperties> = {
     borderStyle: 'dashed',
     borderColor: culinaryPalette.textSubtle
   },
+  checkNote: {
+    margin: '0 0 16px 68px',
+    fontSize: 14,
+    color: culinaryPalette.textSecondary
+  },
   stepNumber: {
     flex: 'none',
     width: 20,
@@ -212,54 +217,57 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
       )}
       <p style={styles.drawingNote}>Cooking mode shows these drawings. Select one to change it.</p>
       {draft.ingredients.map((ingredient, index) => (
-        <div key={index} style={styles.row}>
-          <Select
-            aria-label={`Drawing for ${ingredient.name.trim() || `ingredient ${index + 1}`}`}
-            value={ingredient.drawing ?? 'bowl'}
-            options={drawingOptions}
-            suffixIcon={null}
-            popupMatchSelectWidth={240}
-            labelRender={({ value }) => (
-              <IngredientDrawing
-                drawing={value as IngredientDrawingKey}
-                size={34}
-              />
-            )}
-            optionRender={({ value, label }) => (
-              <span style={styles.drawingOption}>
+        <div key={index}>
+          <div style={styles.row}>
+            <Select
+              aria-label={`Drawing for ${ingredient.name.trim() || `ingredient ${index + 1}`}`}
+              value={ingredient.drawing ?? 'bowl'}
+              options={drawingOptions}
+              suffixIcon={null}
+              popupMatchSelectWidth={240}
+              labelRender={({ value }) => (
                 <IngredientDrawing
                   drawing={value as IngredientDrawingKey}
-                  size={32}
+                  size={34}
                 />
-                {label}
-              </span>
-            )}
-            onChange={(drawing: IngredientDrawingKey) => updateIngredient(index, { drawing, isDrawingChosen: true })}
-            style={styles.drawingSelect}
-          />
-          <div style={styles.ingredientFields}>
-            <Input
-              aria-label={`Ingredient ${index + 1}`}
-              value={ingredient.name}
-              onChange={(event) => updateIngredient(index, renameDraftIngredient(ingredient, event.target.value))}
-              style={styles.ingredientName}
+              )}
+              optionRender={({ value, label }) => (
+                <span style={styles.drawingOption}>
+                  <IngredientDrawing
+                    drawing={value as IngredientDrawingKey}
+                    size={32}
+                  />
+                  {label}
+                </span>
+              )}
+              onChange={(drawing: IngredientDrawingKey) => updateIngredient(index, { drawing, isDrawingChosen: true, needsCheck: false })}
+              style={styles.drawingSelect}
             />
-            <Input
-              aria-label={`Amount for ingredient ${index + 1}`}
-              value={ingredient.quantity}
-              placeholder="Amount"
-              onChange={(event) => updateIngredient(index, { quantity: event.target.value })}
-              style={{ ...styles.ingredientAmount, ...(ingredient.quantity.trim() ? {} : styles.missingAmount) }}
+            <div style={styles.ingredientFields}>
+              <Input
+                aria-label={`Ingredient ${index + 1}`}
+                value={ingredient.name}
+                onChange={(event) => updateIngredient(index, renameDraftIngredient(ingredient, event.target.value))}
+                style={styles.ingredientName}
+              />
+              <Input
+                aria-label={`Amount for ingredient ${index + 1}`}
+                value={ingredient.quantity}
+                placeholder="Amount"
+                onChange={(event) => updateIngredient(index, { quantity: event.target.value })}
+                style={{ ...styles.ingredientAmount, ...(ingredient.quantity.trim() ? {} : styles.missingAmount) }}
+              />
+            </div>
+            <Button
+              type="text"
+              shape="circle"
+              icon={<CloseOutlined />}
+              aria-label={`Remove ${ingredient.name.trim() || `ingredient ${index + 1}`}`}
+              onClick={() => onChange({ ingredients: draft.ingredients.filter((_, ingredientIndex) => ingredientIndex !== index) })}
+              style={styles.removeButton}
             />
           </div>
-          <Button
-            type="text"
-            shape="circle"
-            icon={<CloseOutlined />}
-            aria-label={`Remove ${ingredient.name.trim() || `ingredient ${index + 1}`}`}
-            onClick={() => onChange({ ingredients: draft.ingredients.filter((_, ingredientIndex) => ingredientIndex !== index) })}
-            style={styles.removeButton}
-          />
+          {ingredient.needsCheck && <p style={styles.checkNote}>Is this an ingredient? Remove it if not.</p>}
         </div>
       ))}
       <Button

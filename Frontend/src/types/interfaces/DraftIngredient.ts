@@ -10,4 +10,6 @@ export interface DraftIngredient {
   drawing?: IngredientDrawingKey | null;
   // True when the owner picked the drawing, so a new name keeps it.
   isDrawingChosen?: boolean;
+  // True when the app does not know this food, so it may be a misheard word.
+  needsCheck?: boolean;
 }

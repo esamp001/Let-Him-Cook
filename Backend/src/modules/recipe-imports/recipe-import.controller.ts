@@ -4,6 +4,7 @@ import { isSupadataError, type SupadataErrorCode } from '../../back-end-helpers/
 import { env } from '../../config/env.js';
 import { resolveTikTokUrl } from '../recipes/tiktok.client.js';
 import { countLinkImports, deleteLinkImport, saveLinkImportCover, saveLinkImportCredits, startLinkImport } from './recipe-import.repository.js';
+import type { TikTokSpeech } from './interfaces/TikTokSpeech.js';
 import { tikTokImportRequestSchema } from './recipe-import.schemas.js';
 import { getTikTokCaption, getTikTokSpeech } from './supadata.client.js';
 
@@ -96,7 +97,7 @@ export const importTikTokRecipeText: RequestHandler = async (request, response, 
 
     const caption = removeHashtags(text);
     const isTooLong = durationSeconds !== null && durationSeconds > maxSpeechSeconds;
-    let speech = '';
+    let speech: TikTokSpeech = { text: '', lines: [] };
 
     // Speech costs more than the caption, so it is only read when the caption does not explain the cooking.
     if (countCookingVerbs(caption) < minimumStepVerbs && durationSeconds && !isTooLong) {
@@ -105,7 +106,7 @@ export const importTikTokRecipeText: RequestHandler = async (request, response, 
       speech = await getTikTokSpeech(sourceUrl);
     }
 
-    if (!hasRecipeText(caption, speech)) {
+    if (!hasRecipeText(caption, speech.text)) {
       response.status(422).json({
         error: {
           code: 'NO_RECIPE_FOUND',
@@ -117,9 +118,10 @@ export const importTikTokRecipeText: RequestHandler = async (request, response, 
       return;
     }
 
-    rawText = `${caption}\n\n${speech}`.trim().slice(0, maxRecipeTextLength);
+    rawText = `${caption}\n\n${speech.text}`.trim().slice(0, maxRecipeTextLength);
 
-    response.status(200).json({ data: { rawText, isSpokenText: Boolean(speech), importId, coverUrl } });
+    // The lines are only passed on to make the draft. They are never stored.
+    response.status(200).json({ data: { rawText, isSpokenText: Boolean(speech.text), spokenLines: speech.lines, importId, coverUrl } });
   } catch (error) {
     if (!isSupadataError(error)) {
       next(error);

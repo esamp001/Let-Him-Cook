@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
 import type { TutorialStepTimes } from '../types/interfaces/TutorialStepTimes';
 
+// Used by the recipe page and by Add recipe, which adds the times right after the recipe is saved.
 export const useStepTimeRequests = () => {
   const saveStepTimes = useCallback(async (saveUrl: string, videoId: string, steps: string[], startTimes: (number | null)[]): Promise<TutorialStepTimes> => {
     const apiResponse = await fetch(saveUrl, {

@@ -5,6 +5,7 @@ import { RecipeDraftEditor } from '../components/RecipeDraftEditor';
 import { RecipeImportForm } from '../components/RecipeImportForm';
 import { RecipeImportProgress } from '../components/RecipeImportProgress';
 import { SignInPrompt } from '../components/SignInPrompt';
+import { StepTimeEditor } from '../components/StepTimeEditor';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
@@ -14,6 +15,7 @@ import { getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useDraftPhoto } from '../hooks/useDraftPhoto';
 import { useRecipePhotoRequests } from '../hooks/useRecipePhotoRequests';
+import { useStepTimeRequests } from '../hooks/useStepTimeRequests';
 import type { CommunityRecipeStatus } from '../types/community';
 import type { RecipeImportStage } from '../types/recipe';
 import type { ApiResponse } from '../types/interfaces/ApiResponse';
@@ -125,11 +127,13 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
   const { currentUser, isLoadingUser } = useCurrentUser();
   const screens = Grid.useBreakpoint();
   const isCompact = !screens.md;
-  const { videoUrl, rawText, isSpokenText, isTextFromVideo, linkCover, linkImport } = recipeSource;
+  const { videoUrl, rawText, isSpokenText, spokenLines, isTextFromVideo, linkCover, linkImport } = recipeSource;
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const { draftPhoto, setDraftPhoto } = useDraftPhoto();
   const { savePhoto } = useRecipePhotoRequests();
+  const { saveStepTimes } = useStepTimeRequests();
+  const [isCheckingTimes, setIsCheckingTimes] = useState(false);
   const [isTextOpen, setIsTextOpen] = useState(false);
   // Undefined while loading, and null when the usage could not be loaded.
   const [linkImportUsage, setLinkImportUsage] = useState<LinkImportUsage | null | undefined>(undefined);
@@ -142,6 +146,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
   const [busyRecipeId, setBusyRecipeId] = useState<string | null>(null);
   const userId = currentUser?.id;
   const importBlock = getLinkImportBlock(linkImportUsage, Boolean(currentUser?.emailVerified));
+  const draftVideoId = sourceUrl && getTikTokVideoId(sourceUrl);
   const shownVideoUrl = sourceUrl ?? videoUrl.trim();
   const myUiRecipes: Recipe[] = myRecipes.map(toBrowseUiRecipe);
 
@@ -232,7 +237,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
     window.scrollTo({ top: 0 });
 
     try {
-      const { recipeText, cover } = hasText ? { recipeText: { rawText, isSpokenText }, cover: linkCover } : await readRecipeFromLink();
+      const { recipeText, cover } = hasText ? { recipeText: { rawText, isSpokenText, spokenLines }, cover: linkCover } : await readRecipeFromLink();
       setDraftStage('writing-draft');
 
       const apiResponse = await fetch('/api/v1/ai/recipe-drafts', {
@@ -247,7 +252,8 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
         throw new Error(response.error?.message ?? 'Unable to create a recipe draft.');
       }
 
-      const newDraft = clearMissingQuantities(response.data.draft);
+      const { draft: importedDraft, suggestedTimes } = response.data;
+      const newDraft = clearMissingQuantities({ ...importedDraft, stepTimes: suggestedTimes, areTimesChecked: false });
       setDraft({ ...newDraft, ingredients: addDraftDrawings(newDraft.ingredients) });
       setSourceUrl(response.data.sourceUrl);
       setDraftPhoto(cover && { kind: 'tiktok', ...cover });
@@ -281,14 +287,14 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
   };
 
   const changeRawText = (value: string) => {
-    onRecipeSourceChange((previousSource) => ({ ...previousSource, rawText: value, isTextFromVideo: false, isSpokenText: previousSource.isSpokenText && Boolean(value.trim()) }));
+    onRecipeSourceChange((previousSource) => ({ ...previousSource, rawText: value, isTextFromVideo: false, spokenLines: [], isSpokenText: previousSource.isSpokenText && Boolean(value.trim()) }));
   };
 
   const changeVideoUrl = (value: string) => {
     onRecipeSourceChange((previousSource) => ({
       ...previousSource,
       // Text from one video must not be used for the next one.
-      ...(previousSource.isTextFromVideo ? { rawText: '', isSpokenText: false, isTextFromVideo: false } : {}),
+      ...(previousSource.isTextFromVideo ? { rawText: '', isSpokenText: false, spokenLines: [], isTextFromVideo: false } : {}),
       videoUrl: value,
       linkCover: null,
     }));
@@ -309,6 +315,17 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
       const reason = error instanceof Error ? error.message : 'The photo could not be added.';
       toast.warning(`${recipe.title} was saved, but without its photo. ${reason} Open the recipe to add one.`, { duration: 8000 });
       return recipe;
+    }
+  };
+
+  // The recipe is already saved here too. Only times that the user checked are sent.
+  const addDraftTimes = async (recipe: CommunityRecipe, startTimes: (number | null)[]) => {
+    if (!draftVideoId || startTimes.every((time) => time === null)) return;
+
+    try {
+      await saveStepTimes(`/api/v1/community/recipes/${recipe.recipeId}/step-times`, draftVideoId, recipe.steps, startTimes);
+    } catch {
+      toast.warning(`${recipe.title} was saved, but without its step times. Open the recipe to mark them.`, { duration: 8000 });
     }
   };
 
@@ -350,6 +367,9 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
       if (!apiResponse.ok || !response.data) {
         throw new Error(response.error?.message ?? 'Unable to save this recipe.');
       }
+
+      // Blank steps are not saved, so their times are left out too.
+      if (draft.areTimesChecked) await addDraftTimes(response.data.recipe, draft.stepTimes.filter((_, index) => draft.steps[index].trim()));
 
       const recipe = await addDraftPhoto(response.data.recipe);
       setMyRecipes((previousRecipes) => [recipe, ...previousRecipes]);
@@ -436,7 +456,8 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
             {shownVideoUrl && (draft || getTikTokVideoId(shownVideoUrl)) && (
               <aside style={{ ...styles.video, ...(isCompact ? styles.compactVideo : {}) }}>
                 <TikTokPlayer
-                  key={getTikTokVideoId(shownVideoUrl)}
+                  // Checking the times uses its own player, so this one goes back to its cover.
+                  key={`${getTikTokVideoId(shownVideoUrl)}-${isCheckingTimes}`}
                   videoUrl={shownVideoUrl}
                   title={draft?.title ?? 'your recipe'}
                   coverUrl={linkCover?.previewUrl}
@@ -459,6 +480,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
                   isSaving={isSavingRecipe}
                   isCompact={isCompact}
                   onChange={(changes) => setDraft((previousDraft) => previousDraft && { ...previousDraft, ...changes })}
+                  onCheckTimes={() => setIsCheckingTimes(true)}
                   onPhotoChange={setDraftPhoto}
                   onSave={saveRecipe}
                   onDiscard={discardDraft}
@@ -472,6 +494,17 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
               )}
             </div>
           </div>
+          {draft && draftVideoId && isCheckingTimes && (
+            <StepTimeEditor
+              video={{ platform: 'tiktok', id: draftVideoId }}
+              title={draft.title}
+              steps={draft.steps}
+              initialTimes={draft.stepTimes}
+              areSuggested={!draft.areTimesChecked}
+              onSave={(stepTimes) => setDraft((previousDraft) => previousDraft && { ...previousDraft, stepTimes, areTimesChecked: true })}
+              onClose={() => setIsCheckingTimes(false)}
+            />
+          )}
         </div>
       </section>
     );

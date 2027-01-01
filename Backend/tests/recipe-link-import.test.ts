@@ -59,13 +59,13 @@ test('the caption and video length are read from Supadata', async () => {
 });
 
 test('speech is requested in Filipino and waits for a job', async () => {
-  await withResponses([Response.json({ jobId: 'job-1' }, { status: 202 }), Response.json({ status: 'completed', content: 'Lagyan ng bawang.' })], async (requestedUrls) => {
-    assert.equal(await getTikTokSpeech(videoUrl), 'Lagyan ng bawang.');
+  await withResponses([Response.json({ jobId: 'job-1' }, { status: 202 }), Response.json({ status: 'completed', content: [{ text: 'Lagyan ng bawang.', offset: 1_250, duration: 900, lang: 'fil' }, { text: ' ', offset: 2_000 }, { text: 'Igisa.', offset: 3_000 }] })], async (requestedUrls) => {
+    assert.deepEqual(await getTikTokSpeech(videoUrl), { text: 'Lagyan ng bawang. Igisa.', lines: [{ text: 'Lagyan ng bawang.', startSeconds: 1.3 }, { text: 'Igisa.', startSeconds: 3 }] });
     assert.equal(new URL(requestedUrls[0]).searchParams.get('lang'), 'fil');
     assert.ok(requestedUrls[1].endsWith('/transcript/job-1'));
   });
   await withResponses([Response.json({ content: [] })], async () => {
-    assert.equal(await getTikTokSpeech(videoUrl), '');
+    assert.deepEqual(await getTikTokSpeech(videoUrl), { text: '', lines: [] });
   });
 });
 

@@ -55,3 +55,6 @@ export const ingredientResolutionResponseFormat = {
   },
   required: ['ingredients'],
 } as const;
+
+// The number of the spoken line for each step, or -1 when no line describes it.
+export const aiStepLinesSchema = z.object({ lines: z.array(z.number().int()) });

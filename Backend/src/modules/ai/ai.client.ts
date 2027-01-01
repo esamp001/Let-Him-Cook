@@ -1,10 +1,12 @@
 import { getRecipeCacheKey, trimExpiredCacheEntries } from '../../back-end-helpers/recipe-cache.helpers.js';
 import { createAiError, isAiOffline } from '../../back-end-helpers/ai-error.helpers.js';
-import { buildChatTurnPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt, buildRecipeDraftPrompt, buildRecipeSuggestionPrompt } from '../../back-end-helpers/ai-prompt.helpers.js';
-import { aiChatTurnSchema, aiExternalRecipeHighlightsSchema, aiIngredientResolutionSchema, chatTurnResponseFormat, ingredientResolutionResponseFormat } from './ai.schemas.js';
+import { buildChatTurnPrompt, buildExternalRecipeHighlightsPrompt, buildIngredientResolutionPrompt, buildRecipeDraftPrompt, buildRecipeSuggestionPrompt, buildStepLinesPrompt } from '../../back-end-helpers/ai-prompt.helpers.js';
+import { getSuggestedTimes } from '../../back-end-helpers/step-time.helpers.js';
+import { aiChatTurnSchema, aiExternalRecipeHighlightsSchema, aiIngredientResolutionSchema, aiStepLinesSchema, chatTurnResponseFormat, ingredientResolutionResponseFormat } from './ai.schemas.js';
 import { aiRecipeResponseSchema, recipeDraftSchema, type AiChatTurn, type AiExternalRecipeHighlights, type AiIngredientResolution, type AiRecipeResponse, type ChatHistoryMessage, type CookingPlan, type CuisinePreference } from './ai.types.js';
 import { requestCloudflareAi } from './cloudflare-ai.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
+import type { SpokenLine } from '../recipe-imports/interfaces/SpokenLine.js';
 import type { StructuredGenerationResult } from './interfaces/StructuredGenerationResult.js';
 import type { RecipeDraftImportResult } from './interfaces/RecipeDraftImportResult.js';
 
@@ -88,6 +90,7 @@ const recipeCache = new Map<string, { expiresAt: number; result: AiRecipeRespons
 const cacheTtlMs = 5 * 60 * 1_000;
 const requestTimeoutMs = 90_000;
 const speechImportTimeoutMs = 170_000;
+const stepLinesTimeoutMs = 15_000;
 const defaultTemperature = 0.2;
 // Imports copy stated facts, so they need the least variation.
 const importTemperature = 0;
@@ -158,6 +161,26 @@ export const extractRecipeDraft = async (rawText: string, isSpokenText = false):
     if (isAiOffline(error)) throw error;
 
     throw createAiError('AI_INVALID_RESPONSE', 'The recipe importer could not create a complete draft.', error);
+  }
+};
+
+// AI only picks the spoken line of each step. Without an answer, the creator marks the steps by hand.
+export const suggestStepTimes = async (steps: string[], spokenLines: SpokenLine[]): Promise<(number | null)[]> => {
+  if (steps.length === 0 || spokenLines.length === 0) return steps.map(() => null);
+
+  const format = {
+    type: 'object',
+    properties: { lines: { type: 'array', minItems: steps.length, maxItems: steps.length, items: { type: 'integer' } } },
+    required: ['lines'],
+  };
+
+  try {
+    const generated = await generateStructuredResponse(buildStepLinesPrompt(steps, spokenLines), format, 'step time suggestions', importTemperature, stepLinesTimeoutMs);
+
+    return getSuggestedTimes(steps.length, aiStepLinesSchema.parse(generated.result).lines, spokenLines);
+  } catch (error) {
+    console.warn('Step times could not be suggested.', error instanceof Error ? error.message : error);
+    return steps.map(() => null);
   }
 };
 

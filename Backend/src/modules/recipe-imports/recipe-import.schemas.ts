@@ -17,3 +17,9 @@ export const supadataTranscriptSchema = z.object({
   status: z.enum(['queued', 'active', 'completed', 'failed']).optional(),
   content: z.union([z.string(), z.array(z.unknown())]).optional(),
 });
+
+// Supadata gives the start of a line in milliseconds.
+export const supadataSpokenLineSchema = z.object({
+  text: z.string().trim().min(1),
+  offset: z.number().nonnegative(),
+}).transform(({ text, offset }) => ({ text, startSeconds: Math.round(offset / 100) / 10 }));

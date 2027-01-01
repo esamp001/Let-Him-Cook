@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { CloseOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
+import { CloseOutlined, FieldTimeOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Button, Divider, Input, Popconfirm, Select, Typography } from 'antd';
 import { drawingLabels, renameDraftIngredient } from '../front-end-helpers/ingredient-drawing.helpers';
 import { culinaryPalette } from '../theme/themeConfig';
@@ -55,6 +55,22 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 14,
     color: culinaryPalette.textSecondary,
     background: culinaryPalette.warmSurface
+  },
+  timesNote: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+    margin: '0 0 12px',
+    padding: '12px 16px',
+    borderRadius: 16,
+    fontSize: 14,
+    color: culinaryPalette.textSecondary,
+    background: culinaryPalette.warmSurface
+  },
+  timesText: {
+    flex: '1 1 220px',
+    margin: 0
   },
   drawingNote: {
     margin: '0 0 12px',
@@ -130,8 +146,10 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact, onChange, onPhotoChange, onSave, onDiscard }: RecipeDraftEditorProps) => {
+export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact, onChange, onCheckTimes, onPhotoChange, onSave, onDiscard }: RecipeDraftEditorProps) => {
   const missingAmounts = draft.ingredients.filter(({ name, quantity }) => name.trim() && !quantity.trim()).length;
+
+  const timedSteps = draft.stepTimes.filter((time) => time !== null).length;
 
   const updateIngredient = (index: number, changes: Partial<DraftIngredient>) => {
     onChange({ ingredients: draft.ingredients.map((ingredient, ingredientIndex) => ingredientIndex === index ? { ...ingredient, ...changes } : ingredient) });
@@ -254,6 +272,22 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
       <Divider />
       <Typography.Title level={2} style={styles.sectionTitle}>Steps</Typography.Title>
       {draft.steps.length === 0 && <p style={styles.missingNote}>No cooking steps were found. Watch the video or check your text, then add them here.</p>}
+      {(timedSteps > 0 || draft.areTimesChecked) && (
+        <div style={styles.timesNote}>
+          <p style={styles.timesText}>
+            {draft.areTimesChecked
+              ? `${timedSteps} of ${draft.steps.length} steps will play their part of the video in cooking mode.`
+              : `We found a video time for ${timedSteps} of ${draft.steps.length} steps. Check them before you save. Times you don’t check are not saved.`}
+          </p>
+          <Button
+            icon={<FieldTimeOutlined />}
+            disabled={isSaving}
+            onClick={onCheckTimes}
+          >
+            {draft.areTimesChecked ? 'Change step times' : 'Check step times'}
+          </Button>
+        </div>
+      )}
       {draft.steps.map((step, index) => (
         <div key={index} style={styles.row}>
           <span style={styles.stepNumber}>{index + 1}</span>
@@ -269,14 +303,14 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
             shape="circle"
             icon={<CloseOutlined />}
             aria-label={`Remove step ${index + 1}`}
-            onClick={() => onChange({ steps: draft.steps.filter((_, stepIndex) => stepIndex !== index) })}
+            onClick={() => onChange({ steps: draft.steps.filter((_, stepIndex) => stepIndex !== index), stepTimes: draft.stepTimes.filter((_, stepIndex) => stepIndex !== index) })}
             style={styles.removeButton}
           />
         </div>
       ))}
       <Button
         icon={<PlusOutlined />}
-        onClick={() => onChange({ steps: [...draft.steps, ''] })}
+        onClick={() => onChange({ steps: [...draft.steps, ''], stepTimes: [...draft.stepTimes, null] })}
       >
         Add step
       </Button>

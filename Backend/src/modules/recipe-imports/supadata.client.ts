@@ -2,8 +2,9 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { env } from '../../config/env.js';
 import { createSupadataError } from '../../back-end-helpers/supadata-error.helpers.js';
 import { isTikTokImageUrl } from '../../back-end-helpers/tiktok.helpers.js';
-import { supadataMetadataSchema, supadataTranscriptSchema } from './recipe-import.schemas.js';
+import { supadataMetadataSchema, supadataSpokenLineSchema, supadataTranscriptSchema } from './recipe-import.schemas.js';
 import type { TikTokCaption } from './interfaces/TikTokCaption.js';
+import type { TikTokSpeech } from './interfaces/TikTokSpeech.js';
 
 const supadataBaseUrl = 'https://api.supadata.ai/v1/';
 const requestTimeoutMs = 60_000;
@@ -41,9 +42,10 @@ export const getTikTokCaption = async (videoUrl: string): Promise<TikTokCaption>
 };
 
 // AI speech-to-text set to Filipino keeps Taglish readable; the default returns English subtitles that lose the meaning.
-export const getTikTokSpeech = async (videoUrl: string): Promise<string> => {
+// Asking for lines with their times costs the same as asking for plain text.
+export const getTikTokSpeech = async (videoUrl: string): Promise<TikTokSpeech> => {
   const deadline = Date.now() + speechTimeoutMs;
-  let transcript = supadataTranscriptSchema.parse(await requestSupadata('transcript', { url: videoUrl, text: 'true', mode: 'generate', lang: 'fil' }));
+  let transcript = supadataTranscriptSchema.parse(await requestSupadata('transcript', { url: videoUrl, text: 'false', mode: 'generate', lang: 'fil' }));
   const { jobId } = transcript;
 
   while (jobId && transcript.status !== 'completed' && transcript.status !== 'failed') {
@@ -53,5 +55,10 @@ export const getTikTokSpeech = async (videoUrl: string): Promise<string> => {
     transcript = supadataTranscriptSchema.parse(await requestSupadata(`transcript/${encodeURIComponent(jobId)}`));
   }
 
-  return typeof transcript.content === 'string' ? transcript.content.trim() : '';
+  const { content = [] } = transcript;
+  if (typeof content === 'string') return { text: content.trim(), lines: [] };
+
+  const lines = content.flatMap((line) => supadataSpokenLineSchema.safeParse(line).data ?? []);
+
+  return { text: lines.map(({ text }) => text).join(' '), lines };
 };

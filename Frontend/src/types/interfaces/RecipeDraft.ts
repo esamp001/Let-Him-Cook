@@ -10,4 +10,8 @@ export interface RecipeDraft {
   difficulty: Recipe['difficulty'];
   ingredients: DraftIngredient[];
   steps: string[];
+  // The time in the video for every step, in the same order as steps.
+  stepTimes: (number | null)[];
+  // False while the times are only suggestions. Only checked times are saved.
+  areTimesChecked: boolean;
 }

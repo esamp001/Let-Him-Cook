@@ -159,7 +159,14 @@ const styles: Record<string, CSSProperties> = {
     flex: 'none',
     fontSize: 14,
     fontWeight: 700,
+    textAlign: 'right',
     fontVariantNumeric: 'tabular-nums'
+  },
+  suggestedLabel: {
+    display: 'block',
+    fontSize: 13,
+    fontWeight: 400,
+    color: culinaryPalette.textSecondary
   },
   noTime: {
     fontWeight: 400,
@@ -178,17 +185,19 @@ const styles: Record<string, CSSProperties> = {
   }
 };
 
-export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onClose }: StepTimeEditorProps) => {
+export const StepTimeEditor = ({ video, title, steps, initialTimes, areSuggested = false, onSave, onClose }: StepTimeEditorProps) => {
   const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isWide = Boolean(screens.md);
   const { containerRef, player, hasFailed, needsPress } = useStepVideoPlayer(video);
   const platformName = getVideoPlatformName(video.platform);
   const [startTimes, setStartTimes] = useState(initialTimes);
+  // A suggestion loses its label when someone plays or changes it.
+  const [uncheckedSteps, setUncheckedSteps] = useState(() => initialTimes.map((time) => areSuggested && time !== null));
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
+  const [hasChanges, setHasChanges] = useState(areSuggested);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -202,8 +211,13 @@ export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onCl
     return () => window.clearInterval(interval);
   }, [player]);
 
+  const markAsChecked = (stepIndex: number) => {
+    setUncheckedSteps((previousSteps) => previousSteps.map((isUnchecked, index) => isUnchecked && index !== stepIndex));
+  };
+
   const changeStartTime = (stepIndex: number, startSeconds: number | null) => {
     setStartTimes((previousTimes) => previousTimes.map((time, index) => (index === stepIndex ? startSeconds : time)));
+    markAsChecked(stepIndex);
     setHasChanges(true);
   };
 
@@ -222,6 +236,7 @@ export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onCl
 
     player.seekTo(startSeconds, true);
     player.playVideo();
+    markAsChecked(stepIndex);
   };
 
   const handleSave = async () => {
@@ -267,8 +282,8 @@ export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onCl
             />
           </Popconfirm>
           <div style={styles.heading}>
-            <h1 style={styles.title}>Mark video steps</h1>
-            <p style={styles.subtitle}>{title}</p>
+            <h1 style={styles.title}>{areSuggested ? 'Check step times' : 'Mark video steps'}</h1>
+            <p style={styles.subtitle}>{areSuggested ? 'Press each step to play its part. Fix any time that is off.' : title}</p>
           </div>
         </div>
 
@@ -340,6 +355,7 @@ export const StepTimeEditor = ({ video, title, steps, initialTimes, onSave, onCl
                     <span style={styles.stepText}>{step}</span>
                     <span style={{ ...styles.stepTime, ...(startSeconds === null ? styles.noTime : {}) }}>
                       {startSeconds === null ? 'No time' : formatVideoTime(startSeconds)}
+                      {uncheckedSteps[index] && <span style={styles.suggestedLabel}>Suggested</span>}
                     </span>
                   </Button>
                   {startSeconds !== null && (

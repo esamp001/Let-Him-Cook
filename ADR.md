@@ -896,7 +896,7 @@ One fixed list of drawing keys is used everywhere. When a recipe is shown, the f
 
 ## ADR 0034: Show the video for each step, with action animations as the fallback
 
-**Status:** Accepted (stages 1 and 2 built; stage 3 built, except suggested times)  
+**Status:** Accepted (stages 1 and 2 built; stage 3 built, except **Suggest times** for imports that used only the caption)  
 **Date:** 2027-01-01
 
 **Context:** Cooking mode (ADR 0033) shows food floating above a pot. The user said they cannot picture the action from it, and suggested splitting the video by step. After seeing a mockup, the user chose: show the video first, and use the action animations only when there is no video.
@@ -1035,7 +1035,19 @@ Uses the same marking page and clip rules, with the recipe's owner marking the t
 - TikTok covers a paused video with other videos, so the step's animation covers it when a clip ends. **Replay** plays the clip again.
 - Tested with one real TikTok in a test browser that used the live site's address, because TikTok refuses `localhost`: clips started at the marked time and stopped within 0.4 seconds of the next one.
 
-**Suggested times**
+**Suggested times as built, 2027-01-02**
+
+- The user proposed that the app fills in the times during the import, because it already writes the steps then, and the creator only reviews them.
+- The import asks Supadata for the speech as lines with their times. A real import confirmed that this works. The lines go to the browser and back to the draft request, and are never stored.
+- After the draft is written, a second, short AI request picks the spoken line for each step. The time always comes from Supadata, never from AI. It took about 1 second, and when it fails or takes more than 15 seconds, the draft simply has no times.
+- This replaces the code matching in the plan below. With steps newly written from the same five videos, 31 of 39 clear steps (79%) were within 3 seconds of the real moment.
+- **Check your recipe** says how many steps have a time, with **Check step times**. Each time is labeled "Suggested" until the creator plays or changes it. Only times saved there are stored, right after the recipe. If storing them fails, the recipe is still saved and a warning says so.
+- Editing the imported text drops the spoken lines, because they may no longer match it.
+- Not built: **Suggest times** for an import that used only the caption. Its creator marks the steps by hand on the recipe page.
+
+**Test and original plan for suggested times**
+
+The check below was done on 2027-01-02 with five TikToks. When AI picked the spoken line for each step and Supadata gave that line's time, 31 of 41 steps (76%) were within 3 seconds of the real moment. Matching words in code reached 13 of 41 (32%). Six more steps were left out because the video does not show clearly when they start. The AI method is therefore preferred over the code matching described below: AI would pick only the line, never the time, and the owner still checks every time.
 
 The user expected Supadata to mark the times. They chose that the app suggests them and the owner checks them.
 

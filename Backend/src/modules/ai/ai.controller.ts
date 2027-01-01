@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type CookingPlan, type FallbackChoice } from './ai.types.js';
-import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights } from './ai.client.js';
+import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights, suggestStepTimes } from './ai.client.js';
 import { findTheMealDbIngredientNames, getTheMealDbRecipeById, listTheMealDbAreaNames, listTheMealDbRecipes, searchTheMealDbRecipes } from '../recipes/themealdb.client.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
@@ -185,9 +185,10 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     return;
   }
 
-  const { rawText, videoUrl, isSpokenText } = parsedRequest.data;
+  const { rawText, videoUrl, isSpokenText, spokenLines } = parsedRequest.data;
 
   let sourceUrl: string | null = null;
+  let suggestedTimes: (number | null)[] = [];
 
   try {
     if (videoUrl) sourceUrl = await resolveTikTokUrl(videoUrl);
@@ -196,9 +197,12 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
     const importedDraft = locallyParsedDraft ? null : await extractRecipeDraft(rawText, isSpokenText);
     const draft = locallyParsedDraft ?? keepStatedDetails(importedDraft!.draft, rawText);
 
+    suggestedTimes = await suggestStepTimes(draft.steps, spokenLines);
+
     response.status(200).json({
       data: {
         draft,
+        suggestedTimes,
         sourceUrl,
         importWarning: importedDraft?.mayBeIncomplete
           ? 'Some details may be missing because the recipe importer reached its response limit. Review the ingredients and steps before saving.'

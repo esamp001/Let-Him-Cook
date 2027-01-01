@@ -8,6 +8,7 @@ export interface RecipeDraftEditorProps {
   isSaving: boolean;
   isCompact: boolean;
   onChange: (changes: Partial<RecipeDraft>) => void;
+  onCheckTimes: () => void;
   onPhotoChange: (photo: DraftPhoto | null) => void;
   onSave: () => void;
   onDiscard: () => void;

@@ -13,6 +13,11 @@ export const recipeDraftRequestSchema = z.object({
   rawText: z.string().trim().min(20).max(4_000),
   videoUrl: tikTokUrlSchema.optional(),
   isSpokenText: z.boolean().default(false),
+  // Only a link import that read the speech has these.
+  spokenLines: z.array(z.object({
+    text: z.string().trim().min(1).max(1_000),
+    startSeconds: z.number().min(0).max(3 * 60 * 60),
+  })).max(300).default([]),
 });
 
 export const cookingPlanSchema = z.object({

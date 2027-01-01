@@ -9,6 +9,7 @@ export const emptyRecipeSource: RecipeSource = {
   videoUrl: '',
   rawText: '',
   isSpokenText: false,
+  spokenLines: [],
   isTextFromVideo: false,
   linkCover: null,
   linkImport: null,

@@ -976,6 +976,7 @@ Community recipes can only link to TikTok today, so their owners get nothing to 
 - **The 8 in 10 check was not met.** In 19 recipes read by hand (nine Filipino, which is all the local app had, and ten others), 199 of 299 steps (67%) got an action: 106 of 138 (77%) in the Filipino ones and 93 of 161 (58%) in the others. Most of the rest have no matching action, such as "Set aside", "Drain", "Leave in the fridge", or a writer's comments, and show their ingredients above the cookware. The user accepted this result for stage 1.
 - Wrong foods and actions found while reading were fixed and the common ones added to the tests. Long sentences that describe several things can still show a less useful action.
 - The blocked message was checked with a real blocked TikTok. A TikTok that plays could not be checked, because the player was blocked on this computer.
+- Corrected after release: an iPhone in Low Power Mode showed the blocked message on the live site. When the browser refuses autoplay, TikTok reports `AUTOPLAY_ERROR`, and the app wrongly counted it as blocked. It now keeps the player, and one press plays the video. On the same day, TikTok played on the live site from a computer but still refused `localhost`.
 
 ### Stage 2: step times and clips
 

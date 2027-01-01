@@ -116,7 +116,7 @@ Page titles are not consistent yet; see section 8.
 - Always use `TikTokPlayer`. It shows a portrait picture with a white round play button and the creator's name in a dark tag at the bottom, and loads TikTok only after it is pressed. The recipe page uses the recipe's photo, which is the video's cover unless the owner chose another one. Add recipe uses the cover from the link import. Without a picture, it shows a `primary` panel with a white **Play video** button.
 - Pass `isCompact` on a phone when a form follows the video. The panel becomes a short row until the video plays.
 - `VideoPotIllustration` fills the same panel before there is a video. It sits on `primary` instead of the pale green circle.
-- When TikTok refuses to play the video, or does not answer within 8 seconds, show "TikTok isn't playing this video here right now." with a white **Try again** button on the same panel. Never show TikTok's own black screen, and never retry without a press.
+- When TikTok refuses to play the video, or does not answer within 8 seconds, show "TikTok isn't playing this video here right now." with a white **Try again** button on the same panel. When only autoplay is refused, as on an iPhone in Low Power Mode, keep TikTok's player, because one press on it plays the video. Never show TikTok's own black screen, and never retry without a press.
 - A "Source: View on TikTok" link always shows below it, also when the video cannot be played.
 
 ### YouTube video

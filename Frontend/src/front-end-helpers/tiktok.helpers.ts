@@ -34,10 +34,17 @@ export const getTikTokHandle = (videoUrl: string): string | null => videoUrl.mat
  * Name: getTikTokPlayerStatus.
  * Returns: "blocked" when the player reports an error, "ready" for any other message from it, or null for other messages.
  * Parameters: data, what a message event from TikTok's player carries.
- * Description: TikTok may refuse to play a video on other sites. The player then also says that it is ready, so an error always counts.
+ * Description: TikTok may refuse to play a video on other sites. The player then also says that it is ready, so its error decides.
+ * AUTOPLAY_ERROR is not a block: the browser, such as an iPhone in Low Power Mode, wants a press on the video first.
+ * The older onError message is ignored, because it does not say which error it is.
  */
 export const getTikTokPlayerStatus = (data: unknown): 'ready' | 'blocked' | null => {
   if (typeof data !== 'object' || data === null || !('x-tiktok-player' in data) || !('type' in data)) return null;
 
-  return data.type === 'onPlayerError' || data.type === 'onError' ? 'blocked' : 'ready';
+  if (data.type !== 'onPlayerError') return 'ready';
+
+  const error = 'value' in data ? data.value : null;
+  const needsPress = typeof error === 'object' && error !== null && 'errorType' in error && error.errorType === 'AUTOPLAY_ERROR';
+
+  return needsPress ? 'ready' : 'blocked';
 };

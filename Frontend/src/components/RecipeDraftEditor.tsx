@@ -91,6 +91,10 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: 12,
     background: culinaryPalette.photoPlaceholder
   },
+  // The field's text area is narrower than the drawing and would cut its right side.
+  drawingContent: {
+    overflow: 'visible'
+  },
   drawingOption: {
     display: 'flex',
     alignItems: 'center',
@@ -242,6 +246,7 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
               )}
               onChange={(drawing: IngredientDrawingKey) => updateIngredient(index, { drawing, isDrawingChosen: true, needsCheck: false })}
               style={styles.drawingSelect}
+              styles={{ content: styles.drawingContent }}
             />
             <div style={styles.ingredientFields}>
               <Input

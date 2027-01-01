@@ -8,6 +8,7 @@ import { SignInPrompt } from '../components/SignInPrompt';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { toast } from '../components/Toast';
 import { toBrowseUiRecipe } from '../front-end-helpers/recipe-browse.helpers';
+import { addDraftDrawings } from '../front-end-helpers/ingredient-drawing.helpers';
 import { clearMissingQuantities, emptyRecipeSource, getLinkImportBlock, getSavedQuantity } from '../front-end-helpers/recipe-import.helpers';
 import { getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -246,7 +247,8 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
         throw new Error(response.error?.message ?? 'Unable to create a recipe draft.');
       }
 
-      setDraft(clearMissingQuantities(response.data.draft));
+      const newDraft = clearMissingQuantities(response.data.draft);
+      setDraft({ ...newDraft, ingredients: addDraftDrawings(newDraft.ingredients) });
       setSourceUrl(response.data.sourceUrl);
       setDraftPhoto(cover && { kind: 'tiktok', ...cover });
       if (response.data.importWarning) {
@@ -323,6 +325,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
         name: ingredient.name.trim(),
         quantity: getSavedQuantity(ingredient.quantity),
         isOptional: ingredient.optional,
+        drawing: ingredient.drawing,
       })),
       steps: draft.steps.map((step) => step.trim()).filter(Boolean),
       sourceUrl,

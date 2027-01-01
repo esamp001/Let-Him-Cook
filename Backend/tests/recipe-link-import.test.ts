@@ -39,7 +39,7 @@ test('garbled speech and music are not treated as a recipe', () => {
 });
 
 test('steps are left empty when the text has none', () => {
-  const draft = { title: 'Shrimp', description: 'Dish.', cuisine: 'other' as const, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Shrimp', quantity: 'Not specified', optional: false }], steps: ['Invented step.'] };
+  const draft = { title: 'Shrimp', description: 'Dish.', cuisine: 'other' as const, cookingTimeMinutes: null, difficulty: null, ingredients: [{ name: 'Shrimp', quantity: 'Not specified', optional: false, englishName: '' }], steps: ['Invented step.'] };
 
   assert.deepEqual(keepStatedDetails(draft, 'Ingredients: shrimp, garlic, butter').steps, []);
   assert.deepEqual(keepStatedDetails(draft, 'Fry the shrimp.').steps, ['Invented step.']);

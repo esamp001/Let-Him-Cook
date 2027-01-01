@@ -2,8 +2,10 @@ import type { RequestHandler } from 'express';
 import { defaultModerationQueueStatuses, getNextModerationStatus } from '../../back-end-helpers/community-moderation.helpers.js';
 import { findRecipeRow } from '../community/community.repository.js';
 import { recipeIdParamsSchema } from '../community/community.schemas.js';
+import { getTheMealDbRecipeById } from '../recipes/themealdb.client.js';
+import { replaceTutorialStepTimes } from '../recipes/tutorial-step-time.repository.js';
 import { applyModerationAction, listRecipesForModeration, listReports, resolveReport } from './moderation.repository.js';
-import { moderationActionRequestSchema, moderationQueueQuerySchema, reportIdParamsSchema, reportListQuerySchema, resolveReportRequestSchema } from './moderation.schemas.js';
+import { mealIdParamsSchema, moderationActionRequestSchema, moderationQueueQuerySchema, reportIdParamsSchema, reportListQuerySchema, resolveReportRequestSchema, tutorialStepTimesRequestSchema } from './moderation.schemas.js';
 import type { ModerationRecipe } from './interfaces/ModerationRecipe.js';
 import type { RecipeReportItem } from './interfaces/RecipeReportItem.js';
 
@@ -157,6 +159,57 @@ export const updateRecipeReport: RequestHandler = async (request, response, next
     }
 
     response.status(200).json({ data: { status } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const saveTutorialStepTimes: RequestHandler = async (request, response, next) => {
+  const parsedParams = mealIdParamsSchema.safeParse(request.params);
+  const parsedRequest = tutorialStepTimesRequestSchema.safeParse(request.body);
+
+  if (!parsedParams.success || !parsedRequest.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Mark each step once, with a time in the video.',
+      },
+    });
+    return;
+  }
+
+  const { mealId } = parsedParams.data;
+  const { videoId, stepTimes } = parsedRequest.data;
+
+  try {
+    const recipe = await getTheMealDbRecipeById(mealId);
+
+    if (!recipe) {
+      response.status(404).json({
+        error: {
+          code: 'RECIPE_NOT_FOUND',
+          message: 'This recipe was not found.',
+        },
+      });
+      return;
+    }
+
+    // The page may show an older copy of the recipe. Its times could then belong to another video or step.
+    const isSameRecipe = recipe.videoUrl === `https://www.youtube.com/watch?v=${videoId}` && stepTimes.every(({ position, text }) => recipe.steps[position] === text);
+
+    if (!isSameRecipe) {
+      response.status(409).json({
+        error: {
+          code: 'RECIPE_CHANGED',
+          message: 'TheMealDB changed this recipe. Open it again from Explore recipes, then mark the steps.',
+        },
+      });
+      return;
+    }
+
+    await replaceTutorialStepTimes(mealId, videoId, stepTimes);
+
+    response.status(200).json({ data: { videoId: stepTimes.length > 0 ? videoId : null, stepTimes } });
   } catch (error) {
     next(error);
   }

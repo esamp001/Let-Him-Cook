@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { browseRecipes, listPopularRecipes, listSaveCounts } from './recipe.controller.js';
+import { browseRecipes, listPopularRecipes, listSaveCounts, listStepTimes } from './recipe.controller.js';
 
 export const recipeRouter = Router();
 
 recipeRouter.get('/', browseRecipes);
 recipeRouter.get('/popular', listPopularRecipes);
 recipeRouter.get('/save-counts', listSaveCounts);
+recipeRouter.get('/:recipeId/step-times', listStepTimes);

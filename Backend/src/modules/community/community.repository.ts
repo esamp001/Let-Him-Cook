@@ -35,7 +35,7 @@ export const listRecipeIngredientsAndSteps = async (recipeIds: string[]): Promis
   if (recipeIds.length === 0) return { ingredientRows: [], stepRows: [] };
 
   const ingredientRows = await db<PublishedIngredientRow>('community_recipe_ingredients')
-    .select('recipe_id', 'name', 'quantity', 'is_optional', 'position')
+    .select('recipe_id', 'name', 'quantity', 'is_optional', 'drawing', 'position')
     .whereIn('recipe_id', recipeIds);
 
   const stepRows = await db<PublishedStepRow>('community_recipe_steps')
@@ -80,9 +80,10 @@ export const createOwnedRecipe = async (userId: string, recipe: NewCommunityReci
         name: ingredient.name,
         quantity: ingredient.quantity || 'Not specified',
         is_optional: ingredient.isOptional,
+        drawing: ingredient.drawing,
         position,
       })))
-      .returning<PublishedIngredientRow[]>(['recipe_id', 'name', 'quantity', 'is_optional', 'position']);
+      .returning<PublishedIngredientRow[]>(['recipe_id', 'name', 'quantity', 'is_optional', 'drawing', 'position']);
 
     const stepRows = await transaction('community_recipe_steps')
       .insert(recipe.steps.map((instruction, position) => ({ id: randomUUID(), recipe_id: recipeRow.id, instruction, position })))

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { tikTokUrlSchema } from '../recipes/recipe.schemas.js';
+import { ingredientDrawingSchema, tikTokUrlSchema } from '../recipes/recipe.schemas.js';
 
 export const communityRecipeStatusSchema = z.enum(['private', 'pending_review', 'published', 'needs_review', 'unpublished', 'rejected']);
 export const recipeReactionSchema = z.enum(['helpful', 'not_helpful']);
@@ -19,6 +19,7 @@ export const createCommunityRecipeSchema = z.object({
     name: z.string().trim().min(1).max(200),
     quantity: z.string().trim().max(120).default(''),
     isOptional: z.boolean().default(false),
+    drawing: ingredientDrawingSchema.nullable().catch(null).default(null),
   })).min(1).max(40),
   steps: z.array(z.string().trim().min(1).max(2_000)).min(1).max(30),
   sourceUrl: tikTokUrlSchema.nullable().default(null),

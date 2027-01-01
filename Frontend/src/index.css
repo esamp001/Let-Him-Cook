@@ -56,6 +56,50 @@ body {
   }
 }
 
+/* Motion in the cooking mode drawings. Inline styles cannot hold keyframes. */
+@keyframes cooking-knife { 0%, 100% { transform: rotate(-24deg); } 45%, 60% { transform: rotate(0); } }
+@keyframes cooking-hop { 0%, 45%, 80%, 100% { transform: none; } 60% { transform: translateY(-9px); } }
+@keyframes cooking-pan { 0%, 60%, 100% { transform: none; } 18% { transform: rotate(7deg); } 34% { transform: rotate(-5deg); } }
+@keyframes cooking-toss { 0%, 22%, 72%, 100% { transform: none; } 46% { transform: translateY(-62px) rotate(170deg); } }
+@keyframes cooking-flame { from { transform: scaleY(0.82); } to { transform: scaleY(1.1); } }
+@keyframes cooking-spark { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes cooking-steam { from { transform: translateY(6px); } to { transform: translateY(-6px); } }
+@keyframes cooking-wave { from { transform: translateY(-2px); } to { transform: translateY(4px); } }
+@keyframes cooking-bubble { from { transform: none; opacity: 0.9; } to { transform: translateY(-54px); opacity: 0.5; } }
+@keyframes cooking-lid { to { transform: rotate(-4deg); } }
+@keyframes cooking-glow { from { opacity: 0.25; } to { opacity: 0.7; } }
+@keyframes cooking-pour { to { transform: translateY(22px); } }
+@keyframes cooking-ladle { to { transform: rotate(-6deg); } }
+@keyframes cooking-spoon { from { transform: translateX(-36px); } to { transform: translateX(36px); } }
+@keyframes cooking-ripple { from { transform: scaleX(0.7); } to { transform: scaleX(1.25); } }
+@keyframes cooking-fall { 0% { transform: translateY(-34px); opacity: 0; } 25%, 60% { opacity: 1; } 100% { transform: translateY(44px); opacity: 0; } }
+@keyframes cooking-grain { 0% { transform: translateY(-16px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(18px); opacity: 0; } }
+@keyframes cooking-shake { from { transform: translate(-3px, 5px) rotate(-2deg); } to { transform: translate(3px, -7px) rotate(2deg); } }
+
+.cooking-knife { transform: rotate(-24deg); transform-origin: 74px 182px; animation: cooking-knife 1.2s ease-in-out infinite; }
+.cooking-hop { animation: cooking-hop 1.2s infinite; }
+.cooking-pan { transform-origin: 210px 154px; animation: cooking-pan 2.2s ease-in-out infinite; }
+.cooking-toss { transform-box: fill-box; transform-origin: center; animation: cooking-toss 2.2s ease-in-out infinite; }
+.cooking-flame { transform-origin: 150px 214px; animation: cooking-flame 0.6s ease-in-out infinite alternate; }
+.cooking-spark { animation: cooking-spark 0.8s linear infinite alternate; }
+.cooking-steam { animation: cooking-steam 1.4s ease-in-out infinite alternate; }
+.cooking-wave { animation: cooking-wave 1.2s ease-in-out infinite alternate; }
+.cooking-bubble { animation: cooking-bubble 1.6s ease-in infinite; }
+.cooking-lid { transform-origin: 78px 84px; animation: cooking-lid 0.5s ease-in-out infinite alternate; }
+.cooking-glow { opacity: 0.6; animation: cooking-glow 1.6s ease-in-out infinite alternate; }
+.cooking-pour { animation: cooking-pour 0.6s linear infinite; }
+.cooking-ladle { transform-origin: 236px 46px; animation: cooking-ladle 2.4s ease-in-out infinite alternate; }
+.cooking-spoon { animation: cooking-spoon 1s ease-in-out infinite alternate; }
+.cooking-ripple { transform-box: fill-box; transform-origin: center; animation: cooking-ripple 1s ease-in-out infinite alternate; }
+.cooking-fall { animation: cooking-fall 2.1s ease-in infinite; }
+.cooking-grain { animation: cooking-grain 0.9s ease-in infinite; }
+.cooking-shake { transform-box: fill-box; transform-origin: center; animation: cooking-shake 0.3s ease-in-out infinite alternate; }
+.cooking-later { animation-delay: -0.5s; }
+.cooking-latest { animation-delay: -1s; }
+
+/* A video covers the drawing. */
+.cooking-scene-paused * { animation-play-state: paused; }
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

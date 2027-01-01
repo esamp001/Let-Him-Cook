@@ -3,9 +3,11 @@ import { filterBrowseRecipes, toMealDbBrowseRecipe } from '../../back-end-helper
 import { getPopularRecipes, getSearchSuggestions, sortByMostSaved } from '../../back-end-helpers/recipe-popularity.helpers.js';
 import { listRecipeSaveCounts } from '../favorites/favorites.repository.js';
 import { listPublishedCommunityRecipes } from './recipe.repository.js';
-import { browseRecipeQuerySchema } from './recipe.schemas.js';
+import { browseRecipeQuerySchema, mealDbRecipeIdParamsSchema } from './recipe.schemas.js';
 import { listTheMealDbRecipes } from './themealdb.client.js';
+import { findTutorialStepTimes } from './tutorial-step-time.repository.js';
 import type { BrowseRecipe } from './interfaces/BrowseRecipe.js';
+import type { TutorialStepTimes } from './interfaces/TutorialStepTimes.js';
 
 const popularRecipeLimit = 4;
 const suggestionLimit = 3;
@@ -98,6 +100,32 @@ export const listSaveCounts: RequestHandler = async (_request, response, next) =
     saveCounts = await listRecipeSaveCounts();
 
     response.status(200).json({ data: { saveCounts } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listStepTimes: RequestHandler = async (request, response, next) => {
+  const parsedParams = mealDbRecipeIdParamsSchema.safeParse(request.params);
+
+  if (!parsedParams.success) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Step times are only available for recipes from TheMealDB.',
+      },
+    });
+    return;
+  }
+
+  const { recipeId } = parsedParams.data;
+
+  let tutorial: TutorialStepTimes = { videoId: null, stepTimes: [] };
+
+  try {
+    tutorial = await findTutorialStepTimes(recipeId);
+
+    response.status(200).json({ data: tutorial });
   } catch (error) {
     next(error);
   }

@@ -148,7 +148,7 @@ Use versioned REST endpoints when appropriate, with `/api/v1` as the initial API
 
 Examples:
 - `POST /api/v1/ai/chat`
-- `GET /api/v1/recipes`, `GET /api/v1/recipes/popular`, `GET /api/v1/recipes/save-counts`
+- `GET /api/v1/recipes`, `GET /api/v1/recipes/popular`, `GET /api/v1/recipes/save-counts`, `GET /api/v1/recipes/:recipeId/step-times`
 - `POST /api/v1/auth/sign-in`, `GET /api/v1/auth/me`
 - `GET /api/v1/community/my-recipes`, `POST /api/v1/community/recipes/:recipeId/submit`
 - `GET /api/v1/shopping-list/items`, `PATCH /api/v1/shopping-list/items/:itemId`
@@ -174,7 +174,7 @@ Protect private resources with authentication and authorization.
 - Avoid unnecessary architectural layers and dependencies.
 - Use TypeScript consistently.
 - Use migrations for database schema changes.
-- Add tests for important business logic and API behavior.
+- Add tests for important business logic and API behavior. Run them with `npx tsx --test tests/*.test.ts` in `Backend` and `npm test` in `Frontend`.
 - Update this document when significant architectural decisions change.
 
 ## 10. Future Scalability
@@ -313,6 +313,9 @@ Let Him Cook grows its Filipino recipe coverage through community contributions.
 - Published community recipes may appear in the Community recipe catalog and in personalized recipe results when they meet the user's hard filters.
 - Moderators may move a published recipe to `needs_review`, `unpublished`, or `rejected`. Do not permanently remove recipes solely from negative reactions.
 - TikTok recipes use the pasted text and an optional link (`resolveTikTokUrl`). Link imports read the caption or speech only through Supadata (`modules/recipe-imports`, ADR 0017), with 5 imports per user each month; an empty `SUPADATA_API_KEY` turns them off. Never download TikTok videos or scrape TikTok any other way, and never store the caption or speech. The submit endpoint requires `hasPermission: true` for a recipe with a source link.
+- Cooking mode shows a drawing for every ingredient (ADR 0033). `community_recipe_ingredients.drawing` keeps the key, and every place that copies ingredients must pass it on. The keys in `ingredientDrawingSchema` (backend) and `IngredientDrawingKey` (frontend) must match. Word rules in `ingredient-drawing.helpers.ts` are English only; for Tagalog names, the import AI returns an `englishName`, which is never shown or saved. Never let AI choose a drawing, an amount, or a time.
+- Each step shows an animation of its first action (ADR 0034). `cooking-step.helpers.ts` picks the action and only the food named for it; an animation must never show a food that the step does not name.
+- Admins mark when each step starts in a TheMealDB YouTube tutorial (`tutorial_step_times`, `PUT /api/v1/moderation/tutorials/:mealId/step-times`). Cooking mode uses a time only while the video and the step's text are unchanged. Only a person may save a time. Load YouTube's script only after someone asks for a video, through `useYouTubePlayer`.
 - Only the owner can add, change, or remove a recipe's photo (ADR 0018). A photo is an `https://` link or an uploaded JPEG of up to 2 MB, stored in a private Cloudflare R2 bucket (ADR 0026). `recipe_photos` keeps only the file name. Only `photo-storage.client.ts` talks to R2; delete the file whenever its photo or recipe is deleted. Never log or commit the `R2_*` keys. Changing the photo of a published recipe moves it to `pending_review`. The backend must never fetch a photo link that a user pastes. The only pictures it fetches are TikTok covers (ADR 0027): `tiktok-cover.client.ts` opens the address saved with the user's own link import, only on TikTok's image servers. While a cover is the photo (`is_tiktok_cover`), show the creator's credit.
 - Preserve source URLs and attribution when a submission is imported from an external source. Do not publish copied content without appropriate permission.
 

@@ -1,3 +1,5 @@
+import type { IngredientDrawingKey } from '../cooking';
+
 export interface BrowseRecipe {
   id: string;
   title: string;
@@ -6,7 +8,7 @@ export interface BrowseRecipe {
   imageUrl: string | null;
   cookingTimeMinutes: number | null;
   difficulty: 'Easy' | 'Medium' | 'Hard' | null;
-  ingredients: { name: string; quantity: string; isOptional: boolean }[];
+  ingredients: { name: string; quantity: string; isOptional: boolean; drawing?: IngredientDrawingKey | null }[];
   steps: string[];
   source: 'themealdb' | 'community';
   sourceUrl: string | null;

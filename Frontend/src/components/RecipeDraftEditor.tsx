@@ -1,11 +1,16 @@
 import type { CSSProperties } from 'react';
 import { CloseOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { Button, Divider, Input, Popconfirm, Select, Typography } from 'antd';
+import { drawingLabels, renameDraftIngredient } from '../front-end-helpers/ingredient-drawing.helpers';
 import { culinaryPalette } from '../theme/themeConfig';
 import type { RecipeCuisine } from '../types/recipe';
 import type { DraftIngredient } from '../types/interfaces/DraftIngredient';
 import type { RecipeDraftEditorProps } from '../types/interfaces/RecipeDraftEditorProps';
+import type { IngredientDrawingKey } from '../types/cooking';
 import { DraftPhotoField } from './DraftPhotoField';
+import { IngredientDrawing } from './IngredientDrawing';
+
+const drawingOptions = (Object.keys(drawingLabels) as IngredientDrawingKey[]).map((drawing) => ({ value: drawing, label: drawingLabels[drawing] }));
 
 const styles: Record<string, CSSProperties> = {
   panel: {
@@ -51,19 +56,46 @@ const styles: Record<string, CSSProperties> = {
     color: culinaryPalette.textSecondary,
     background: culinaryPalette.warmSurface
   },
+  drawingNote: {
+    margin: '0 0 12px',
+    fontSize: 14,
+    color: culinaryPalette.textSecondary
+  },
   row: {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
     marginBottom: 10
   },
+  drawingSelect: {
+    flex: 'none',
+    width: 48,
+    height: 44,
+    padding: '0 6px',
+    borderRadius: 12,
+    background: culinaryPalette.photoPlaceholder
+  },
+  drawingOption: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 40
+  },
+  // The amount moves below the name when a phone has no room for both.
+  ingredientFields: {
+    display: 'flex',
+    flex: '1 1 0',
+    flexWrap: 'wrap',
+    gap: 8,
+    minWidth: 0
+  },
   ingredientName: {
-    flex: '3 1 0',
+    flex: '3 1 120px',
     minWidth: 0,
     height: 44
   },
   ingredientAmount: {
-    flex: '2 1 0',
+    flex: '2 1 88px',
     minWidth: 0,
     height: 44
   },
@@ -160,21 +192,48 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
       {missingAmounts > 0 && (
         <p style={styles.missingNote}>{`${missingAmounts} ${missingAmounts === 1 ? 'amount was' : 'amounts were'} not mentioned. Add them now, or leave them blank.`}</p>
       )}
+      <p style={styles.drawingNote}>Cooking mode shows these drawings. Select one to change it.</p>
       {draft.ingredients.map((ingredient, index) => (
         <div key={index} style={styles.row}>
-          <Input
-            aria-label={`Ingredient ${index + 1}`}
-            value={ingredient.name}
-            onChange={(event) => updateIngredient(index, { name: event.target.value })}
-            style={styles.ingredientName}
+          <Select
+            aria-label={`Drawing for ${ingredient.name.trim() || `ingredient ${index + 1}`}`}
+            value={ingredient.drawing ?? 'bowl'}
+            options={drawingOptions}
+            suffixIcon={null}
+            popupMatchSelectWidth={240}
+            labelRender={({ value }) => (
+              <IngredientDrawing
+                drawing={value as IngredientDrawingKey}
+                size={34}
+              />
+            )}
+            optionRender={({ value, label }) => (
+              <span style={styles.drawingOption}>
+                <IngredientDrawing
+                  drawing={value as IngredientDrawingKey}
+                  size={32}
+                />
+                {label}
+              </span>
+            )}
+            onChange={(drawing: IngredientDrawingKey) => updateIngredient(index, { drawing, isDrawingChosen: true })}
+            style={styles.drawingSelect}
           />
-          <Input
-            aria-label={`Amount for ingredient ${index + 1}`}
-            value={ingredient.quantity}
-            placeholder="Amount"
-            onChange={(event) => updateIngredient(index, { quantity: event.target.value })}
-            style={{ ...styles.ingredientAmount, ...(ingredient.quantity.trim() ? {} : styles.missingAmount) }}
-          />
+          <div style={styles.ingredientFields}>
+            <Input
+              aria-label={`Ingredient ${index + 1}`}
+              value={ingredient.name}
+              onChange={(event) => updateIngredient(index, renameDraftIngredient(ingredient, event.target.value))}
+              style={styles.ingredientName}
+            />
+            <Input
+              aria-label={`Amount for ingredient ${index + 1}`}
+              value={ingredient.quantity}
+              placeholder="Amount"
+              onChange={(event) => updateIngredient(index, { quantity: event.target.value })}
+              style={{ ...styles.ingredientAmount, ...(ingredient.quantity.trim() ? {} : styles.missingAmount) }}
+            />
+          </div>
           <Button
             type="text"
             shape="circle"
@@ -187,7 +246,7 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
       ))}
       <Button
         icon={<PlusOutlined />}
-        onClick={() => onChange({ ingredients: [...draft.ingredients, { name: '', quantity: '', optional: false }] })}
+        onClick={() => onChange({ ingredients: [...draft.ingredients, { name: '', quantity: '', optional: false, drawing: null }] })}
       >
         Add ingredient
       </Button>

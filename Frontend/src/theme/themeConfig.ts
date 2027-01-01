@@ -20,6 +20,8 @@ export const culinaryPalette = {
   warmSurface: '#F4EFE6',
   warmBorder: '#EAE3D5',
   photoPlaceholder: '#E8EEE9',
+  alertBackground: '#FED7AA',
+  alertText: '#7C2D12',
 } as const;
 
 export const culinaryTheme: ThemeConfig = {
@@ -58,6 +60,9 @@ export const culinaryTheme: ThemeConfig = {
     },
     Tag: {
       borderRadiusSM: 9999,
+    },
+    Select: {
+      optionSelectedBg: culinaryPalette.successBackground, // The default is too dark for its text
     },
     Tabs: {
       horizontalItemGutter: 20, // Keeps three tabs with icons visible on a phone

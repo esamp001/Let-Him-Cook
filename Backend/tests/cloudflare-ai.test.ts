@@ -19,7 +19,7 @@ const suggestion = { title: 'Fried tofu', description: 'Crispy tofu.', cookingTi
 const createReply = (content: unknown, finishReason = 'stop') => new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: finishReason }] }), { status: 200 });
 
 // Answers every request with the given reply and returns what was sent.
-const withCloudflare = async <TResult>(createResponse: () => Response, run: () => Promise<TResult>) => {
+const withCloudflare = async <TResult>(createResponse: () => globalThis.Response, run: () => Promise<TResult>) => {
   const originalFetch = globalThis.fetch;
   const requests: { url: string; authorization: string | null; body: any }[] = [];
 

@@ -21,7 +21,7 @@ export const toCommunityRecipe = (recipe: CommunityRecipeRow, ingredientRows: Pu
   ingredients: ingredientRows
     .filter((ingredient) => ingredient.recipe_id === recipe.id)
     .sort((first, second) => first.position - second.position)
-    .map((ingredient) => ({ name: ingredient.name, quantity: ingredient.quantity, isOptional: ingredient.is_optional })),
+    .map((ingredient) => ({ name: ingredient.name, quantity: ingredient.quantity, isOptional: ingredient.is_optional, drawing: ingredient.drawing })),
   steps: stepRows
     .filter((step) => step.recipe_id === recipe.id)
     .sort((first, second) => first.position - second.position)

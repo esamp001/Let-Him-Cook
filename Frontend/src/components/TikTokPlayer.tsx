@@ -1,10 +1,13 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PlayCircleOutlined } from '@ant-design/icons';
 import { Button, Typography } from 'antd';
-import { getTikTokHandle, getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
+import { getTikTokHandle, getTikTokPlayerStatus, getTikTokVideoId } from '../front-end-helpers/tiktok.helpers';
 import { culinaryPalette } from '../theme/themeConfig';
 import type { TikTokPlayerProps } from '../types/interfaces/TikTokPlayerProps';
 import { VideoCoverButton } from './VideoCoverButton';
+
+const tikTokOrigin = 'https://www.tiktok.com';
+const playerAnswerTimeMs = 8_000;
 
 const styles: Record<string, CSSProperties> = {
   wrapper: {
@@ -77,6 +80,12 @@ const styles: Record<string, CSSProperties> = {
     lineHeight: 1.5,
     color: culinaryPalette.successBackground
   },
+  blockedNote: {
+    margin: 0,
+    fontSize: 15,
+    fontWeight: 600,
+    lineHeight: 1.5
+  },
   source: {
     margin: '10px 0 0',
     fontSize: 13,
@@ -85,11 +94,44 @@ const styles: Record<string, CSSProperties> = {
 };
 
 export const TikTokPlayer = ({ videoUrl, title, coverUrl, isCompact = false }: TikTokPlayerProps) => {
+  const playerRef = useRef<HTMLIFrameElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const videoId = getTikTokVideoId(videoUrl);
   const handle = getTikTokHandle(videoUrl);
   const frameStyle = { ...styles.frame, ...(isCompact ? styles.compactFrame : {}) };
+
+  // TikTok shows its own black screen when it refuses to play here, so listen for its error and show a clear message instead.
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const handleBlocked = () => {
+      setIsPlaying(false);
+      setIsBlocked(true);
+    };
+    const answerTimeout = window.setTimeout(handleBlocked, playerAnswerTimeMs);
+
+    const handleMessage = ({ origin, source, data }: MessageEvent<unknown>) => {
+      if (origin !== tikTokOrigin || source !== playerRef.current?.contentWindow) return;
+
+      const status = getTikTokPlayerStatus(data);
+      if (status) window.clearTimeout(answerTimeout);
+      if (status === 'blocked') handleBlocked();
+    };
+
+    window.addEventListener('message', handleMessage);
+
+    return () => {
+      window.clearTimeout(answerTimeout);
+      window.removeEventListener('message', handleMessage);
+    };
+  }, [isPlaying]);
+
+  const handlePlay = () => {
+    setIsBlocked(false);
+    setIsPlaying(true);
+  };
 
   return (
     <div style={{ ...styles.wrapper, ...(isCompact ? styles.compactWrapper : {}) }}>
@@ -99,17 +141,31 @@ export const TikTokPlayer = ({ videoUrl, title, coverUrl, isCompact = false }: T
         </div>
       ) : isPlaying ? (
         <iframe
-          src={`https://www.tiktok.com/player/v1/${videoId}?autoplay=1&rel=0`}
+          ref={playerRef}
+          src={`${tikTokOrigin}/player/v1/${videoId}?autoplay=1&rel=0`}
           title={`TikTok video for ${title}`}
           allow="autoplay; encrypted-media; fullscreen"
           allowFullScreen
           style={styles.video}
         />
+      ) : isBlocked ? (
+        <div
+          role="status"
+          style={frameStyle}
+        >
+          <p style={styles.blockedNote}>TikTok isn't playing this video here right now.</p>
+          <Button
+            onClick={handlePlay}
+            style={styles.playButton}
+          >
+            Try again
+          </Button>
+        </div>
       ) : coverUrl && coverUrl !== failedCoverUrl && !isCompact ? (
         <VideoCoverButton
           imageUrl={coverUrl}
           title={title}
-          onPlay={() => setIsPlaying(true)}
+          onPlay={handlePlay}
           onImageError={() => setFailedCoverUrl(coverUrl)}
           style={styles.coverButton}
         >
@@ -119,7 +175,7 @@ export const TikTokPlayer = ({ videoUrl, title, coverUrl, isCompact = false }: T
         <div style={frameStyle}>
           <Button
             icon={<PlayCircleOutlined />}
-            onClick={() => setIsPlaying(true)}
+            onClick={handlePlay}
             style={styles.playButton}
           >
             Play video

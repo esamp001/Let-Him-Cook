@@ -771,3 +771,313 @@ TikTok videos get the same play button over the recipe's photo, which is the vid
 - On an iPhone, Safari may delete the saved copy after about a week without use, unless the app is added to the Home Screen.
 - Anyone who can open the browser on the device can see the saved list until the user signs out.
 - After an update, a device may show the previous version of the app once before it loads the new one.
+
+## ADR 0033: Add an illustrated cooking mode
+
+**Status:** Accepted  
+**Date:** 2027-01-01
+
+**Context:** Recipe steps are a plain list of small text, which is hard to follow while cooking. The user wants one large step at a time, a screen that stays awake, timers, and a drawing that says what to do, such as "Put garlic now". The user also wants it for TikTok recipes, does not want pictures taken from the video, and worries that some ingredients will have no drawing.
+
+In a rough check of 792 TheMealDB recipes with 946 ingredient names, 33 drawings shared by similar ingredients covered 96.5% of all ingredient uses. Drawing the 100 most common names one by one covered 67%. TheMealDB has few Filipino recipes, so this does not show how well Filipino cooking is covered.
+
+**Decision:** Add a full-screen cooking mode to the recipe page, for every recipe source and also for guests. Every ingredient gets a drawing: its own, one shared with similar ingredients, or a plain bowl. Its real name always shows below.
+
+The user approved this record on 2027-01-01. A few details changed while building it and are described here as built.
+
+**Goals**
+
+- A cook can follow the recipe from across the kitchen and change steps with one tap.
+- No ingredient leaves an empty space, in English, Tagalog, or a mix of both.
+- The name and amount always come from the recipe. A drawing never replaces them.
+
+**Must not happen**
+
+- A drawing of a different ingredient, such as a chicken for chicken stock. When unsure, show the bowl.
+- A guessed amount, time, or ingredient.
+
+**Not included:** photos of ingredients, AI-made pictures, frames from videos, jumping to a moment in a video, voice control, changing the servings, and opening recipes without data.
+
+**Opening and closing**
+
+- A **Start cooking** button sits below the recipe's title and details. It is hidden when a recipe has no steps.
+- Cooking mode covers the whole screen, including the navigation. The X and the phone's Back both return to the recipe page. Opening it adds one history entry that keeps the address and its current state, so closing the recipe still returns to My recipes when it was opened there. An entry left over after a refresh is ignored.
+- The step and the timers are kept until the user leaves the recipe page. The button then says **Continue cooking**. A refresh loses them, as it already loses the open recipe.
+
+**Each step, from top to bottom**
+
+1. X, recipe title, "Step 4 of 8", and a progress bar. "Screen stays on" shows only while the browser really keeps it on.
+2. The drawing: a pot, pan, or other cookware, with up to three ingredients above it.
+3. A label: **Put in now** when the step says to add something, **You will need** when it only names an ingredient, and **Do this now** when it names none.
+4. Every ingredient found in the step, with its amount.
+5. The step's full text, large. Long text scrolls while the buttons stay in place.
+6. Timers, then **Back** and **Next step**. The last step says **Finish** and opens a short "Time to eat" screen.
+
+- **Amounts:** they belong to the whole recipe. Add "in total" when more than one step uses the ingredient. Show "Amount not listed" when it is empty, "Not specified", or "Not listed", and never add "in total" to it.
+- **Video:** a **Watch the TikTok** button opens the existing player over the step. Closing it returns to the same step. YouTube tutorials get the same button, named **Watch the video**.
+
+**Finding the ingredients in a step**
+
+- Code compares the step only with the recipe's own ingredients. Longer names are matched first, so "chicken stock" does not also find "chicken".
+- Part of a name may match when only one ingredient has that word: "penne" finds "Penne rigate". It may not match when the missing word changes the ingredient: "chicken" does not find "Chicken stock", and "butter" does not find "Peanut butter". In Tagalog, the food comes before "ng", so "manok" does not find "Sabaw ng manok". Names like these are left out first, so "chicken" still finds "Chicken thighs" in a recipe that also has stock. The frontend needs its own list of such words, because `productWords` in the backend has no butter, milk, or beans.
+- A step and an ingredient in different languages do not match: "bawang" in a step does not find "Garlic". The step then shows cookware and its text.
+- "Ilagay lahat" and other steps that name no ingredient show cookware and the text only.
+
+**Choosing a drawing**
+
+One fixed list of drawing keys is used everywhere. When a recipe is shown, the first answer wins:
+
+1. The key saved with the recipe's ingredient.
+2. Word rules on the name, in English only, such as "vinegar" meaning a bottle. Foods that could be several things, such as a sinigang mix, get no rule.
+3. The bowl.
+
+- **Tagalog names:** the user chose to keep Tagalog food words out of the rules, so the "never hardcode translations" rule in `AGENTS.md` stays as it is. A Tagalog name gets its drawing from the AI during import or from the owner while checking the draft. Otherwise, it shows the bowl.
+- **TikTok and pasted recipes:** the AI that writes the draft also returns each ingredient's English name, or an empty one when unsure. The word rules try the real name first and the English name only where they find nothing. The English name is never shown or saved, and a missing one never rejects the draft. Recipes read without AI use only the real name. The first version asked the AI for a drawing key instead, but it chose a potato for "baboy" (pork) and an egg for "talong" (eggplant).
+- **Checking the draft:** each ingredient shows its drawing as a small button, which opens the list so the owner can change it. Editing the name runs the rules again and drops the AI's English name, but keeps a choice the owner made.
+- **Saved data:** a nullable `drawing` column on `community_recipe_ingredients` stores the final key. A bowl the owner chose is saved as `bowl`; an ingredient nobody could place is saved empty, so better rules can still find it later. TheMealDB recipes, older recipes, and older saved copies and chats use the rules.
+
+**First drawings**
+
+| Kind | Drawings |
+|---|---|
+| Own | garlic, onion, spring onion, tomato, ginger, chilli, bell pepper, potato, carrot, egg, mushroom, lemon or lime, calamansi, ampalaya, coconut milk, banana leaf, butter, cheese, salt, black pepper, sugar |
+| Shared | leafy greens, herbs, other vegetables, root vegetables, squash, fruit, beans and nuts, rice and grains, noodles and pasta, bread and dough, chicken and poultry, meat, fish, shellfish, sauce bottle, oil bottle, paste jar (also bagoong), spice jar, flour bag, milk and cream, water and stock |
+| Anything else | plain bowl |
+| Cookware and actions | pot, pan, oven tray, chopping board, mixing bowl, plate; boil, fry, bake, chop, mix, serve |
+
+- Cookware stays from step to step until a step names another, so garlic added after "heat the pan" still goes into the pan. Mixing keeps the current cookware too.
+- Action words in the step choose the cookware and action, in English and Tagalog. These are cooking verbs, like the Tagalog ones `recipe-import.helpers.ts` already uses, not ingredient names. Without any, a plain pot shows.
+- The drawings are SVG components in the app's own colors, like `CookingPotIllustration`. They move gently, and stay still when the device asks for less motion. Screen readers skip them.
+- The look follows the mockup shown to the user on 2027-01-01. Each scene sits on the pale green circle that other illustrations use. On a phone, the step text is 25px and bold, labels are 16px, and the main buttons are 56px tall. On a laptop, the drawing is on the left and the text, 26px to 42px, on the right. Ingredient names sit in pale green tags, and running timers in a dark green bar. These values now live in `DESIGN.md`.
+
+**Timers**
+
+- Code finds times such as "5 minutes", "1 to 2 minutes", "25-30 mins", "1 1/2 hours", and "10 minuto". A range uses the shorter time, so the cook checks early. A step offers at most two timers.
+- Nothing starts by itself. Several timers can run at once, stay visible on every step, and can be paused or removed. After cooking mode closes, they stay in a small bar on the recipe page, so a ringing timer can always be stopped.
+- A timer counts from the clock, so it is still correct after the phone was locked. When it ends, it plays a sound, vibrates where supported, and says "time is up" until removed.
+- It may not ring while the phone is locked or the app is closed. A small note under the timers says so.
+
+**Keeping the screen on:** uses the browser's Screen Wake Lock. It is asked for again when the user returns to the app and released when cooking mode closes. Without support, everything else still works.
+
+**Where the code goes**
+
+- Frontend: a cooking mode component opened by `RecipeDetailPage`, drawing components, `cooking-step.helpers.ts` and `ingredient-drawing.helpers.ts`, and hooks for timers and the wake lock. `RecipeDetailPage` holds the step and timers. The word rules live only in the frontend.
+- Backend: the migration, the import prompt with `englishName`, and the `drawing` field. It knows the list of keys only to check them.
+- `drawing` must pass through every place that copies ingredients, or it is lost: saving a draft in `MyRecipesPage`, the community schema and repository with `toCommunityRecipe`, the published list in `recipe.repository.ts`, `toCommunitySourceRecipe`, `toExternalChatRecipe`, `mapAiRecipe` in `App.tsx`, and `savedRecipeSnapshotSchema`.
+- Give drafts their own ingredient schema. Recipe suggestions share the current one and must not change.
+- `DESIGN.md` gets a feature row and the drawing rules, and `AGENTS.md` the new column, in the same change as the code.
+
+**Done when**
+
+- Tests cover names that look alike: chicken and chicken stock, egg and eggplant, butter, peanut butter and butter beans, milk and coconut milk, pepper and bell pepper, beef and ground beef. They also cover the time formats above and steps without an ingredient. The frontend has no tests yet, so a test script uses `node:test`, as the backend does.
+- A long TikTok text with 20 ingredients and 12 steps still gives a complete draft within the AI's reply limit.
+- Ten common Filipino dishes, including adobo, sinigang, kare-kare, pinakbet, and laing, are imported as Tagalog or Taglish text and checked by hand. No ingredient has a wrong drawing, and at least 9 in 10 have something other than the bowl. Missing drawings are added before release.
+- It fits a 320px screen, a phone on its side, and a laptop, with a long step and three timers.
+- It works for a TheMealDB, community, TikTok, chat, and saved recipe, signed in and as a guest.
+
+**Alternatives considered:**
+
+- **Tagalog food words in the drawing rules:** would give older Filipino recipes better drawings, but needs an exception to the rule against hardcoded translations. The user chose English only.
+- **One drawing for every ingredient:** the best match, but hundreds of drawings, and every new ingredient would wait for one.
+- **TheMealDB's ingredient pictures:** 294 of 300 checked had one, but they are photos, and the user prefers drawings. Calamansi, kangkong, ampalaya, and malunggay are not in its list.
+- **AI-made pictures:** could draw anything in one style, but may show the wrong food, and each picture needs checking.
+- **Pictures from the TikTok video:** the project does not download TikTok videos, and the user does not want them.
+- **Look up every private recipe's words in Wiktionary:** would send words from private recipes outside the app and widen ADR 0019.
+- **Read the saved translations for older Tagalog recipes:** needs a new public endpoint, but the table holds only words from published recipes that came up in a search, so it would often find nothing.
+
+**Consequences:**
+
+- There are 43 ingredient drawings, counting the bowl. Adding one later needs a drawing, a key, and a rule, but no migration.
+- Recipes saved before this feature have no saved drawings, so their Tagalog ingredients mostly show the bowl with the name.
+- Similar ingredients look the same, so the cook must read the name to tell patis from toyo.
+- In a check of ten Filipino dishes and a 20-ingredient one on 2027-01-01, 111 of 118 ingredients (94%) had something other than the bowl, and none of the drawings was wrong. Banana blossom, annatto, liver, lumpia wrapper, sinigang mix, and one of the siling labuyo show the bowl.
+- Word rules, or a wrong English name from the AI, can still choose a wrong drawing. The owner can fix it only while checking the draft, because saved recipes cannot be edited yet.
+- The AI's draft gets slightly longer, which uses a little more of the daily limit.
+
+## ADR 0034: Show the video for each step, with action animations as the fallback
+
+**Status:** Accepted (stages 1 and 2 built; stage 3 waits for its condition)  
+**Date:** 2027-01-01
+
+**Context:** Cooking mode (ADR 0033) shows food floating above a pot. The user said they cannot picture the action from it, and suggested splitting the video by step. After seeing a mockup, the user chose: show the video first, and use the action animations only when there is no video.
+
+What was tested on 2027-01-01, in a throwaway page:
+
+- **YouTube works.** With a TheMealDB tutorial, a jump took 0.1 to 0.9 seconds, landed within 0.3 seconds of the time asked for, and stopped within 0.1 seconds of the end.
+- **TikTok did not play.** Its player answered `TOO_MANY_REQUESTS` in the test browser, and the same blocked screen appeared in the user's own browser. TikTok says it may limit a player by website address and that access returns by itself. Whether the live site is affected is unknown.
+
+**Decision:** Each step shows the first of these that is available:
+
+1. **The video clip**, when the step has a marked start time and the video plays.
+2. **The action animation**, when the app recognizes what the step asks the cook to do.
+3. **The ingredient drawing above the cookware**, as today, for any other step.
+
+This replaces the "jumping to a moment in a video" exclusion and the action drawings of ADR 0033. Everything else there stays, including timers, labels, ingredient names, and amounts.
+
+**Goals**
+
+- A cook can see the action at a glance, from across the kitchen.
+- Every step works without a video, because most recipes have no marked times and TikTok may block its player.
+- The video is always the creator's own, in the official player. Nothing is downloaded, cut, or copied.
+
+**Must not happen**
+
+- A clip that plays from a time nobody checked. The app may suggest a time, but only a person can save it.
+- An animation that shows a different food from the recipe, such as an onion while the step says to slice a carrot.
+- A black "Watch this video on TikTok" screen in place of a step.
+
+**Not included:** saving suggested times without a check, LottieFiles or Rive animations, videos uploaded to this app, and a video search.
+
+**Build order**
+
+Each stage is useful by itself and is released separately.
+
+| Stage | What is added | Condition |
+|---|---|---|
+| 1 | Eight action animations and the blocked-video message | None |
+| 2 | Clips for TheMealDB's YouTube tutorials, with times marked by an admin | After stage 1, and only if an admin will mark recipes |
+| 3 | Clips for TikTok recipes, with times suggested from the speech and checked by the recipe's owner | Only after a TikTok plays on the live site, over mobile data and Wi-Fi |
+
+Community recipes can only link to TikTok today, so their owners get nothing to mark until stage 3.
+
+### Stage 1: animations and the blocked-video message
+
+**The eight actions**
+
+| Action | What moves | Example words |
+|---|---|---|
+| Add *(new)* | A hand drops the step's ingredients into the cookware | add, pour, put, ilagay, ibuhos |
+| Season *(new)* | A hand shakes a seasoning over the cookware | season, sprinkle, timplahan, budburan |
+| Chop | A hand and knife cut on a board | chop, slice, hiwain, tadtarin |
+| Fry | A hand shakes a pan over a flame | fry, saute, iprito, igisa |
+| Boil | Water bubbles in a see-through pot over a flame | boil, simmer, pakuluan |
+| Mix | A hand stirs | mix, whisk, haluin, ihalo |
+| Bake | Food heats in an oven | bake, roast, ihurno |
+| Serve | A ladle fills a plate | serve, ihain |
+
+- **Choosing the action:** the first action word in the step wins, as today. "Add the garlic and fry for a minute" shows Add. Words are still cooking verbs only, in English and Tagalog, never Tagalog food names.
+- **When Add does not count:** words such as "put", "place", and "pour" count only when one of the recipe's ingredients, or a word for everything such as "all" or "lahat", follows before the next action word. So "put the pan on the heat and fry the garlic" shows Fry, and "put the lid on" and "pour off the water" do not show a hand adding food.
+- **The right food:** an animation shows only the ingredients named between its own action word and the next one, up to three, using the existing 43 drawings. "Slice the carrot and add it to the onion" puts only the carrot on the board. When none is named there, it shows plain food shapes, never a recognizable food. The name tags below still list every ingredient in the step.
+- **Season:** the hand holds the first named ingredient whose drawing is a seasoning: salt, pepper, sugar, a spice jar, or a sauce bottle. Otherwise, it holds a plain shaker. Other food named in the step, such as the chicken in "season the chicken with salt", is not drawn.
+- **The right cookware:** Add, Season, and Mix use the cookware that the food is already in. The other actions have their own.
+- **Look:** the style of the mockup the user approved, "Cooking mode with step-by-step video" (https://claude.ai/artifact/EnvLzgYapybb3NeQuZKr46, private to the user), in the app's colors, on the pale green circle. Its six drawings are the starting point. Its onion, chicken, and other fixed foods are replaced as described above. Drawings stay SVG components, hidden from screen readers.
+- **Motion:** each action repeats slowly. When the device asks for less motion, the drawing stays still and a **Play animation** button runs it for about 6 seconds. *(proposed)* The user's own computer has this setting on, so without the button nothing would move for them.
+
+**When TikTok blocks the video**
+
+- The app listens to the messages of TikTok's player, and accepts them only from `https://www.tiktok.com`. An error, or no answer within 8 seconds *(proposed)*, counts as blocked.
+- The player is replaced by "TikTok isn't playing this video here right now." with a **Try again** button and the existing link to TikTok. It never retries by itself, because more requests could extend the limit.
+- This applies everywhere `TikTokPlayer` is used: the recipe page, cooking mode, and Add recipe.
+
+**Stage 1 as built, 2027-01-01**
+
+- "Cook" and "heat" are followed too, because recipes use them more than "fry" or "boil". The cookware decides what they show: a pan fries, a tray bakes, and a pot boils, or fries when the step says "until golden" or "brown". Heating a pan or pot with no food named shows it empty.
+- Bottles, jars, and bags are drawn only while they are added or used to season. They are never chopped or tossed in a pan.
+- **The 8 in 10 check was not met.** In 19 recipes read by hand (nine Filipino, which is all the local app had, and ten others), 199 of 299 steps (67%) got an action: 106 of 138 (77%) in the Filipino ones and 93 of 161 (58%) in the others. Most of the rest have no matching action, such as "Set aside", "Drain", "Leave in the fridge", or a writer's comments, and show their ingredients above the cookware. The user accepted this result for stage 1.
+- Wrong foods and actions found while reading were fixed and the common ones added to the tests. Long sentences that describe several things can still show a less useful action.
+- The blocked message was checked with a real blocked TikTok. A TikTok that plays could not be checked, because the player was blocked on this computer.
+
+### Stage 2: step times and clips
+
+**Who marks the times**
+
+- **Stage 2, TheMealDB recipes:** an admin, because they have no owner in the app.
+- **Stage 3, community and private recipes:** the recipe's owner.
+- Marking is always optional. It can be done for some steps only, and changed later.
+
+**Marking**
+
+- A **Mark video steps** button shows on the recipe page to the person who may mark, when the recipe has a playable video.
+- It opens a full-screen page with the video, the current time, **Play**, **Back 5 seconds**, and a large **Step 3 starts here** button. Below is the list of steps with their times, each of which can be cleared. **Save** stores them all at once.
+- In stage 3, saving times does not send a published recipe back for review, because it changes only numbers. *(proposed)*
+
+**Cooking with clips**
+
+- The video loads only after the cook presses play once, as today. Until then, a marked step shows its animation with a **Play this step** button. *(proposed)* After that, every marked step plays by itself when it opens.
+- One player stays loaded while steps change, so moving between steps does not load the video again.
+- A clip ends at the next marked time in the video, in video order rather than step order, or at the end of the video. It then pauses. **Replay** and **Repeat** are beside it.
+- A step without a time shows its animation and pauses the video. The existing **Watch the video** button still opens the whole video.
+- If the video fails, the step shows its animation with the blocked-video message. The timers and steps never depend on the video.
+- On a phone, a portrait video sits on the left with its buttons on the right, and a wide video fills the width. A video is never smaller than 200 by 200 pixels, which YouTube requires. The clip and the step text scroll together, while the timers and the **Back** and **Next step** buttons stay in place. On a phone on its side, the clip is on the left and the text on the right. When less than 200 pixels of height is left for the clip, the step shows its animation, and **Watch the video** still opens the whole video.
+
+**Saved data**
+
+- Stage 2: a new `tutorial_step_times` table with the meal's ID, the video's ID, the step's position and text, and the start time.
+- Stage 3: a nullable `video_start_seconds` on `community_recipe_steps`, so deleting a recipe or account deletes its times.
+- Both change through Knex migrations. Times are in tenths of a second, from 0 to 3 hours. *(proposed)*
+- The browser uses a time only when the video's ID and the step's exact text match the recipe on screen. Saved recipes and old chats are copies and can differ from the current recipe, so comparing the number of steps would not be enough.
+
+**API**
+
+- `GET /api/v1/recipes/:recipeId/step-times` returns the video's ID and, for each marked step, its text and start time. The recipe page asks for it when it opens, so saved recipes and recipes in old chats get times too. In stage 3, a private recipe answers `404` to everyone but its owner and admins.
+- Stage 2: `PUT /api/v1/moderation/tutorials/:mealId/step-times` is for admins.
+- Stage 3: `PUT /api/v1/community/recipes/:recipeId/step-times` is for the owner. Anyone else gets `404`.
+
+**Stage 2 as built, 2027-01-01**
+
+- Saving checks the video and every step's text against TheMealDB's current recipe. When they differ, it answers `409` and nothing changes.
+- A time is used only when the step's place in the recipe matches too, because some recipes repeat a step such as "Set aside".
+- In the marking page, pressing a marked step plays the video from its time, so it can be checked. Leaving with unsaved times asks first.
+- When YouTube fails, the message shows under the animation with **Try again**.
+- Tested with one tutorial on a computer: clips stopped within 0.1 seconds of the next mark. The check on a real phone is still to be done.
+
+### Stage 3: TikTok clips
+
+Uses the same marking page and clip rules, with the recipe's owner marking the times. TikTok's player accepts a jump to a second and reports the current time, but has no end time, so the app pauses it. If TikTok does not play on the live site, this stage waits, and TikTok recipes keep the animations.
+
+**Suggested times**
+
+The user expected Supadata to mark the times. They chose that the app suggests them and the owner checks them.
+
+- When an import already reads the speech, the app also asks Supadata for the time of each spoken line. Its documentation lists these times at no extra credit; this has not been tried here.
+- Code, not AI, compares each line with the recipe's steps, using the cooking verbs in both languages and the recipe's ingredient names. A step stays empty when no line fits, or when two fit equally well.
+- After the import, **Check your recipe** offers **Check step times**, which opens the marking page with the suggestions filled in and labeled "Suggested". The owner can play, change, or clear each one. Suggestions that are not saved there are dropped.
+- When the caption was enough, the speech was never read. The marking page then offers **Suggest times**, which says how many credits it uses: 2 for each started minute. It counts toward the owner's 5 imports a month and keeps the 3-minute limit. *(proposed)*
+- Videos with only music get no suggestions, and the owner marks them by hand.
+- The spoken lines are never stored, as `AGENTS.md` requires. Only the times the owner saves are kept.
+- **Before building this:** read the speech of five real cooking TikToks and compare the suggestions with the real moments. If fewer than half are within 3 seconds, leave suggestions out and keep marking by hand. *(proposed)*
+
+**Checks before each release**
+
+- Stage 1: the steps of ten Filipino and ten TheMealDB recipes are read by hand. No animation may show the wrong action or a wrong food, and at least 8 in 10 steps must get an action. *(proposed)*
+- Stage 1: a blocked TikTok shows the message, and the steps still work.
+- Stage 2: clips start and stop within half a second of the marked times on a real phone.
+- All stages: 320px wide, a phone on its side, a laptop, and a device that asks for less motion.
+
+**Alternatives considered:**
+
+- **Animations only:** simplest and never blocked, but real hands show an action better than any drawing. The user prefers the video first.
+- **Video only:** most recipes have no marked times, some have no video, and TikTok can block its player.
+- **Saving times from the speech without a check:** needs no work from the owner, but does nothing for silent videos, and a creator may speak before or after doing the step, so some clips would show the wrong moment.
+- **Marking by hand only:** the most accurate and free, but the user wants the app to do most of the work.
+- **LottieFiles animations:** free ones may be used commercially, but no matching set was found, and they could not show the recipe's own ingredients.
+- **Downloading and cutting the video:** not allowed by the project's rules, and the video belongs to its creator.
+
+**Consequences:**
+
+- Steps show an action instead of floating food, for every recipe and without new data.
+- Recipes get clips only as people mark or check them. Suggestions share the 100 monthly Supadata credits with link imports. TheMealDB clips depend on an admin's time.
+- Eight animations must be drawn with room for any ingredient, which is the largest part of stage 1.
+- YouTube's player script loads from YouTube when a clip is played.
+- A TikTok or YouTube outage never stops someone from cooking.
+
+## ADR 0035: Cooking animations always play and repeat
+
+**Status:** Accepted  
+**Date:** 2027-01-01
+
+**Context:** ADR 0034 kept the drawings still when the device asks for less motion, with a **Play animation** button. The user's own computer has that setting on, so they saw a still drawing and a button on every step. They asked for the animation to play and repeat by itself, without the button, and to stay light on a low-end PC.
+
+**Decision:** The cooking mode animations play and repeat on every device, also when it asks for less motion. This replaces the **Motion** rule of ADR 0034. They pause while a video covers them and stop when cooking mode closes.
+
+To keep them light, they only use CSS that moves, turns, stretches, or fades a part, never JavaScript or a property that redraws a shape. Measured on a development build in a browser without a graphics card and with its processor slowed 6 times, every animation ran at about 60 frames a second. Serve used 35% of the main thread until its moving dashed line was replaced by drops, and about 5% after.
+
+**Alternatives considered:**
+
+- **Keep the Play animation button:** respects the device's setting, but the user does not want to press it on every step.
+- **A separate browser layer for the drawing:** measured, and it used more processor time.
+
+**Consequences:**
+
+- People who turn motion off because it makes them unwell still see these drawings move. The motion is small and stays in one place, but there is no way to stop it.
+- Not measured on a real low-end PC.

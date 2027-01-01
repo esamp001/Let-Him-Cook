@@ -69,6 +69,8 @@ The text may be a social media caption. Ignore hashtags, usernames, and requests
 
 The user will review and edit this draft before saving it. Keep the description to one short sentence.
 
+For each ingredient, set englishName to the common English name of that food, such as "pork" or "coconut milk", without the amount. Use an empty string when you are not sure what the food is. englishName is the only translated field: write every ingredient name and every step in the language of the source, and never translate Tagalog steps.
+
 Use at most 20 ingredients and 12 short steps.
 
 Recipe text:

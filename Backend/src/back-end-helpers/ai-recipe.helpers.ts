@@ -56,6 +56,7 @@ const parseIngredient = (line: string) => {
     name: quantityMatch?.[2] ?? withoutOptional,
     quantity: quantityMatch?.[1] ?? 'Not specified',
     optional,
+    englishName: '',
   };
 };
 
@@ -197,6 +198,7 @@ export const toExternalChatRecipe = ({ communityRecipe, ...externalRecipe }: Ext
     name: ingredient.name,
     quantity: ingredient.quantity || 'Not listed',
     optional: communityRecipe?.ingredients[index]?.isOptional ?? false,
+    drawing: communityRecipe?.ingredients[index]?.drawing ?? null,
   }));
   const isAvailable = (name: string) => availableIngredients.some((available) => isSameIngredient(name, available, translations));
   const mealDbDescription = externalRecipe.area ? `${externalRecipe.area} recipe provided by TheMealDB.` : 'Recipe provided by TheMealDB.';

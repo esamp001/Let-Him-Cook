@@ -40,13 +40,18 @@ export const generatedIngredientSchema = z.object({
   optional: z.boolean(),
 });
 
+// Only drafts have an English name. The page chooses a drawing with it, so a missing one never rejects the draft.
+export const draftIngredientSchema = generatedIngredientSchema.extend({
+  englishName: z.string().trim().max(80).catch(''),
+});
+
 export const recipeDraftSchema = z.object({
   title: z.string().trim().min(1),
   description: z.string().trim().min(1),
   cuisine: z.enum(['any', 'filipino', 'asian', 'italian', 'western', 'other']),
   cookingTimeMinutes: z.number().int().positive().nullable(),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']).nullable(),
-  ingredients: z.array(generatedIngredientSchema).min(1).max(30),
+  ingredients: z.array(draftIngredientSchema).min(1).max(30),
   steps: z.array(z.string().trim().min(1)).min(1).max(20),
 });
 

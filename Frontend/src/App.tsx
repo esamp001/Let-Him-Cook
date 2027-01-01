@@ -72,6 +72,7 @@ const mapAiRecipe = (recipe: AiRecipe): Recipe => {
       name: ingredient.name,
       quantity: ingredient.quantity,
       isOptional: ingredient.optional,
+      drawing: ingredient.drawing,
       isOwned: availableIngredients.has(ingredient.name.toLowerCase()),
     })),
     steps: recipe.steps,

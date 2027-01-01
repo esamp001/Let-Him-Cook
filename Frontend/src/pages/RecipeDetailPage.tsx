@@ -1,18 +1,27 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Button, Checkbox } from 'antd';
-import { ArrowLeftOutlined, ClockCircleOutlined, FireOutlined, HeartOutlined, HeartFilled, PlusOutlined} from '@ant-design/icons';
+import { ArrowLeftOutlined, CaretRightOutlined, ClockCircleOutlined, FieldTimeOutlined, FireOutlined, HeartOutlined, HeartFilled, PlusOutlined } from '@ant-design/icons';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CommunityFeedback } from '../components/CommunityFeedback';
+import { CookingMode } from '../components/CookingMode';
+import { CookingTimerList } from '../components/CookingTimerList';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { RecipePhotoEditor } from '../components/RecipePhotoEditor';
+import { StepTimeEditor } from '../components/StepTimeEditor';
 import { TikTokPhotoCredit } from '../components/TikTokPhotoCredit';
 import { TikTokPlayer } from '../components/TikTokPlayer';
 import { YouTubePlayer } from '../components/YouTubePlayer';
 import { toast } from '../components/Toast';
 import { getCommunityRecipeId } from '../front-end-helpers/community.helpers';
+import { getCookingSteps } from '../front-end-helpers/cooking-step.helpers';
 import { getYouTubeVideoId } from '../front-end-helpers/recipe-video.helpers';
+import { getMealDbRecipeId, getStepClips, getStepStartTimes } from '../front-end-helpers/step-time.helpers';
 import { isTikTokUrl } from '../front-end-helpers/tiktok.helpers';
+import { useCookingTimers } from '../hooks/useCookingTimers';
+import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useFavorites } from '../hooks/useFavorites';
 import { useRecipeFeedback } from '../hooks/useRecipeFeedback';
+import { useTutorialStepTimes } from '../hooks/useTutorialStepTimes';
 import type { ShoppingItem } from '../types/interfaces/ShoppingItem';
 import type { RecipeDetailPageProps } from '../types/interfaces/RecipeDetailPageProps';
 import type { RecipePhotoResult } from '../types/interfaces/RecipePhotoResult';
@@ -85,12 +94,19 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 20,
     cursor: 'pointer'
   },
+  metaRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 16
+  },
   meta: {
     display: 'flex',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 16
+    gap: 8
   },
   metaBadge: {
     display: 'inline-flex',
@@ -100,8 +116,14 @@ const styles: Record<string, CSSProperties> = {
     fontWeight: 600,
     color: culinaryPalette.textSecondary,
     backgroundColor: culinaryPalette.surfaceMuted,
-    padding: '6px 14px',
+    padding: '6px 10px',
     borderRadius: 9999
+  },
+  cookButton: {
+    height: 48,
+    // Tighter on a phone, so the button fits beside the time and difficulty.
+    paddingInline: 'clamp(14px, 3vw, 20px)',
+    fontSize: 15
   },
   description: {
     fontSize: 16,
@@ -118,6 +140,9 @@ const styles: Record<string, CSSProperties> = {
   },
   wideVideo: {
     marginBottom: 24
+  },
+  markStepsButton: {
+    marginTop: 12
   },
   guideVideo: {
     flex: '0 1 260px'
@@ -240,6 +265,13 @@ const styles: Record<string, CSSProperties> = {
     height: 52,
     fontSize: 16,
     fontWeight: 700
+  },
+  timerBar: {
+    position: 'sticky',
+    bottom: 'calc(var(--mobile-nav-height) + 12px)',
+    zIndex: 40,
+    maxWidth: 420,
+    margin: '16px auto 0'
   }
 };
 
@@ -257,17 +289,39 @@ const RecipeDetailPage = ({
   const tikTokUrl = recipe.sourceUrl && isTikTokUrl(recipe.sourceUrl) ? recipe.sourceUrl : null;
   const youTubeVideoId = recipe.videoUrl ? getYouTubeVideoId(recipe.videoUrl) : null;
   const communityRecipeId = getCommunityRecipeId(recipe.id);
+  const { currentUser } = useCurrentUser();
+  // Only TheMealDB's tutorials have step times.
+  const tutorialMealId = youTubeVideoId ? getMealDbRecipeId(recipe.id) : null;
+  const { tutorial, setTutorial } = useTutorialStepTimes(tutorialMealId);
+  const stepClips = useMemo(() => getStepClips(getStepStartTimes(recipe.steps, youTubeVideoId, tutorial)), [recipe, youTubeVideoId, tutorial]);
+  const [isMarkingSteps, setIsMarkingSteps] = useState(false);
   const { feedback, setFeedback } = useRecipeFeedback(communityRecipeId);
   // The feedback is newer than a saved copy of the recipe, but the credit must also show when it cannot load.
   const coverSourceUrl = feedback ? feedback.coverSourceUrl : recipe.coverSourceUrl;
   const [imageUrl, setImageUrl] = useState<string | null>(recipe.imageUrl);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>( missingIngredientsCount);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Cooking mode is open while the current history entry has this ID. After a refresh the ID is new, so an old entry is ignored.
+  const [cookingId] = useState(() => crypto.randomUUID());
+  const isCooking = location.state?.cookingId === cookingId;
+  // Null until the cook starts.
+  const [cookingStepIndex, setCookingStepIndex] = useState<number | null>(null);
+  const cookingTimers = useCookingTimers();
+  const cookingSteps = useMemo(() => getCookingSteps(recipe.steps, recipe.ingredients), [recipe]);
+  const canContinueCooking = cookingStepIndex !== null && cookingStepIndex < cookingSteps.length;
 
 
   const handlePhotoChange = (photo: RecipePhotoResult) => {
     setImageUrl(photo.imageUrl);
     if (feedback) setFeedback({ ...feedback, status: photo.status, coverSourceUrl: null });
     onPhotoChange();
+  };
+
+  // A new history entry lets the phone's Back button close cooking mode. Its state still says where the recipe was opened.
+  const handleStartCooking = () => {
+    if (!canContinueCooking) setCookingStepIndex(0);
+    navigate(`${location.pathname}${location.search}`, { state: { ...location.state, cookingId } });
   };
 
   const toggleIngredient = (name: string) => {
@@ -343,13 +397,25 @@ const RecipeDetailPage = ({
           </button>
         </div>
 
-        <div style={styles.meta}>
-          <span style={styles.metaBadge}>
-            <ClockCircleOutlined /> {recipe.cookingTimeMinutes ? `${recipe.cookingTimeMinutes} min` : 'Time not listed'}
-          </span>
-          <span style={styles.metaBadge}>
-            <FireOutlined /> {recipe.difficulty ?? 'Difficulty not listed'}
-          </span>
+        <div style={styles.metaRow}>
+          <div style={styles.meta}>
+            <span style={styles.metaBadge}>
+              <ClockCircleOutlined /> {recipe.cookingTimeMinutes ? `${recipe.cookingTimeMinutes} min` : 'Time not listed'}
+            </span>
+            <span style={styles.metaBadge}>
+              <FireOutlined /> {recipe.difficulty ?? 'Difficulty not listed'}
+            </span>
+          </div>
+          {cookingSteps.length > 0 && (
+            <Button
+              type="primary"
+              icon={<CaretRightOutlined />}
+              onClick={handleStartCooking}
+              style={styles.cookButton}
+            >
+              {canContinueCooking ? 'Continue cooking' : 'Start cooking'}
+            </Button>
+          )}
         </div>
 
         {recipe.description && (
@@ -373,6 +439,15 @@ const RecipeDetailPage = ({
             videoId={youTubeVideoId}
             title={recipe.title}
           />
+          {tutorialMealId && currentUser?.role === 'admin' && (
+            <Button
+              icon={<FieldTimeOutlined />}
+              onClick={() => setIsMarkingSteps(true)}
+              style={styles.markStepsButton}
+            >
+              Mark video steps
+            </Button>
+          )}
         </div>
       )}
 
@@ -453,6 +528,44 @@ const RecipeDetailPage = ({
           Add to Shopping List
         </Button>
       </div>
+
+      {/* A timer that rings after cooking mode was closed can be stopped here */}
+      {!isCooking && cookingTimers.timers.length > 0 && (
+        <div style={styles.timerBar}>
+          <CookingTimerList
+            timers={cookingTimers.timers}
+            onToggle={cookingTimers.toggleTimer}
+            onRemove={cookingTimers.removeTimer}
+          />
+        </div>
+      )}
+
+      {isMarkingSteps && tutorialMealId && youTubeVideoId && (
+        <StepTimeEditor
+          mealId={tutorialMealId}
+          videoId={youTubeVideoId}
+          title={recipe.title}
+          steps={recipe.steps}
+          tutorial={tutorial}
+          onSave={setTutorial}
+          onClose={() => setIsMarkingSteps(false)}
+        />
+      )}
+
+      {cookingSteps.length > 0 && (
+        <CookingMode
+          isOpen={isCooking}
+          title={recipe.title}
+          steps={cookingSteps}
+          stepIndex={cookingStepIndex ?? 0}
+          cookingTimers={cookingTimers}
+          tikTokUrl={tikTokUrl}
+          youTubeVideoId={youTubeVideoId}
+          stepClips={stepClips}
+          onStepChange={setCookingStepIndex}
+          onClose={() => navigate(-1)}
+        />
+      )}
     </div>
   );
 };

@@ -15,7 +15,7 @@ export const listPublishedCommunityRecipes = async (): Promise<BrowseRecipe[]> =
   const recipeIds = recipeRows.map((recipe) => recipe.id);
 
   const ingredientRows = await db<PublishedIngredientRow>('community_recipe_ingredients')
-    .select('recipe_id', 'name', 'quantity', 'is_optional', 'position')
+    .select('recipe_id', 'name', 'quantity', 'is_optional', 'drawing', 'position')
     .whereIn('recipe_id', recipeIds)
     .orderBy('position');
     
@@ -34,7 +34,7 @@ export const listPublishedCommunityRecipes = async (): Promise<BrowseRecipe[]> =
     difficulty: recipe.difficulty,
     ingredients: ingredientRows
       .filter((ingredient) => ingredient.recipe_id === recipe.id && ingredient.name.trim().length > 0)
-      .map((ingredient) => ({ name: ingredient.name.trim(), quantity: ingredient.quantity.trim() || 'Not specified', isOptional: ingredient.is_optional })),
+      .map((ingredient) => ({ name: ingredient.name.trim(), quantity: ingredient.quantity.trim() || 'Not specified', isOptional: ingredient.is_optional, drawing: ingredient.drawing })),
     steps: stepRows.filter((step) => step.recipe_id === recipe.id && step.instruction.trim().length > 0).map((step) => step.instruction.trim()),
     source: 'community' as const,
     sourceUrl: recipe.source_url,

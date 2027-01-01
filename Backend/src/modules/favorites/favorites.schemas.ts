@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ingredientDrawingSchema } from '../recipes/recipe.schemas.js';
 
 // A copy of the recipe as the app shows it. Unknown fields such as per-chat "isOwned" flags are dropped.
 export const savedRecipeSnapshotSchema = z.object({
@@ -13,6 +14,7 @@ export const savedRecipeSnapshotSchema = z.object({
     name: z.string().trim().min(1).max(200),
     quantity: z.string().max(120).optional(),
     isOptional: z.boolean().optional(),
+    drawing: ingredientDrawingSchema.nullable().optional().catch(null),
   })).max(60),
   steps: z.array(z.string().max(4_000)).max(60),
   source: z.enum(['themealdb', 'community', 'ai-generated']).optional(),

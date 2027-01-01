@@ -76,7 +76,7 @@ test('invented quantities and optional marks are removed from a draft', () => {
     cuisine: 'other' as const,
     cookingTimeMinutes: null,
     difficulty: null,
-    ingredients: quantities.map((quantity) => ({ name: 'Ingredient', quantity, optional: true })),
+    ingredients: quantities.map((quantity) => ({ name: 'Ingredient', quantity, optional: true, englishName: '' })),
     steps: ['Cook.'],
   });
   const draft = keepStatedDetails(toDraft(['500g', 'some', '3 tablespoons', '1 tbsp']), '500g shrimp, some garlic, 3 tbsp butter and calamansi.');

@@ -29,3 +29,15 @@ export const getTikTokVideoId = (videoUrl: string): string | null => videoUrl.ma
  * Description: Shows whose video it is without asking TikTok. Short links, such as vm.tiktok.com, have no name.
  */
 export const getTikTokHandle = (videoUrl: string): string | null => videoUrl.match(/tiktok\.com\/(@[\w.-]+)/)?.[1] ?? null;
+
+/**
+ * Name: getTikTokPlayerStatus.
+ * Returns: "blocked" when the player reports an error, "ready" for any other message from it, or null for other messages.
+ * Parameters: data, what a message event from TikTok's player carries.
+ * Description: TikTok may refuse to play a video on other sites. The player then also says that it is ready, so an error always counts.
+ */
+export const getTikTokPlayerStatus = (data: unknown): 'ready' | 'blocked' | null => {
+  if (typeof data !== 'object' || data === null || !('x-tiktok-player' in data) || !('type' in data)) return null;
+
+  return data.type === 'onPlayerError' || data.type === 'onError' ? 'blocked' : 'ready';
+};

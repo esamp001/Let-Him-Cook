@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { BookOutlined, FlagOutlined } from '@ant-design/icons';
+import { BookOutlined, FlagOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Empty, Grid, Input, List, Result, Select, Space, Spin, Tabs, Tag, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { IngredientWordsTab } from '../components/IngredientWordsTab';
 import { RecipePhoto } from '../components/RecipePhoto';
 import { TikTokPhotoCredit } from '../components/TikTokPhotoCredit';
 import { SignInPrompt } from '../components/SignInPrompt';
@@ -430,6 +431,7 @@ const ModerationPage = () => {
         items={[
           { key: 'recipes', label: 'Recipes', icon: <BookOutlined />, children: recipesTab },
           { key: 'reports', label: 'Reports', icon: <FlagOutlined />, children: reportsTab },
+          { key: 'words', label: 'Words', icon: <QuestionCircleOutlined />, children: <IngredientWordsTab isCompact={isCompact} /> },
         ]}
       />
     </section>

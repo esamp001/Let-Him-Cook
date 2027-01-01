@@ -1126,3 +1126,39 @@ To keep them light, they only use CSS that moves, turns, stretches, or fades a p
 
 - Real ingredients without a drawing, such as tofu, chicken liver, and sinigang mix, are marked too. The user leaves them as they are.
 - A misheard word that is also a real food is not marked.
+
+## ADR 0037: Remember words that are not ingredients
+
+**Status:** Accepted  
+**Date:** 2027-01-02
+
+**Context:** ADR 0036 asks the user about a name the app does not know, but forgets the answer, so a misheard word such as "safe" can come back in the next import. The user wants a marked word to stay out of later imports. They decided that the creator requests it first and only an admin can approve it.
+
+**Decision:** The question on "Check your recipe" gets two buttons, **Yes** and **Not an ingredient**. The second one removes the word from the draft. The request goes to the admins when the creator presses **Save privately**. After an admin approves it, code removes that word from every later AI-written draft, for every user.
+
+- **Creator:** **Yes** hides the question in this draft and sends nothing. The X only removes the row, because people also use it for real food they do not want. The word stays out of the creator's own later imports once the request is sent, before any approval. *(proposed)*
+- **Saving never waits for an admin.** The recipe is saved without the word, and the creator can also submit it for review while the request is open. Until they save, **Undo** brings the word back. Discarding the draft sends nothing. *(Undo is proposed)*
+- **Admin:** the Moderation page gets a **Words** tab with the word, how many users requested it, and two choices: **Not an ingredient** and **It is food**. An admin can change a decision later. *(proposed)*
+- **It is food** also teaches the app: the word is kept in drafts and the question no longer shows for it. This covers real food without a drawing, such as pork cubes. *(proposed)*
+- **Code, not AI, removes the words**, because AI still listed "safe" in five of six runs after it was told not to. Only the whole name counts, without capitals and accents, so "safe" does not remove "safe flour".
+- **Only names that show the question can be requested**, so the page offers no such button for a food the app knows, such as garlic. The admin's approval is the real protection. *(proposed)*
+- **Ingredients the user typed themselves are never removed**, including text that is read without AI.
+- Requests need a signed-in user with a verified email and have a rate limit. One user counts once for each word. Only the word is stored, never the speech or the recipe. Deleting an account deletes its requests, but an admin's decision stays.
+- If a request fails, the recipe is still saved without the word, and a message says the request was not sent.
+
+**Left to the builder:** table and endpoint names, exact wording, and how the draft request reads the words. It follows the existing moderation, repository, and rate limit patterns.
+
+**Checks before release:** the giniling video's words are drafted five times with "safe" approved, and it never appears. A second user still sees it before approval. A user who is not an admin gets `403` when deciding. A word the user typed stays.
+
+**As built, 2027-01-02:** `ingredient_words` keeps each word and its decision, and `ingredient_word_requests` keeps who asked. The draft request reads them after AI answers. AI lists "safe" only in some runs, so the removal was also checked with "giniling", which it listed every time: after approval it was missing from all five drafts, and other users still had it before approval.
+
+**Alternatives considered:**
+
+- **Only for the user who marked it:** needs no review, but every user has to mark the same word.
+- **For everyone right away:** the fastest, but one wrong press on "tokwa" would remove tofu from everyone's imports.
+- **Telling AI the list of words:** AI does not reliably follow it, and every request would get longer.
+
+**Consequences:**
+
+- A new misheard word still has to be marked once, and other users see it until an admin decides.
+- Admins get one more list to review.

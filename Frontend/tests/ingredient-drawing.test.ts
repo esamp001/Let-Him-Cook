@@ -38,4 +38,5 @@ test('only unknown names that AI wrote are marked to check', () => {
 
   assert.deepEqual(getMarks([toIngredient('Bawang', 'garlic'), toIngredient('safe', ''), toIngredient('Puso ng saging', 'banana blossom')]), [false, true, true]);
   assert.deepEqual(getMarks([toIngredient('Bawang', ''), toIngredient('Kangkong', '')]), [false, false]);
+  assert.equal(addDraftDrawings([toIngredient('pork cubes', 'bouillon cubes')], ['pork cubes'])[0].needsCheck, false);
 });

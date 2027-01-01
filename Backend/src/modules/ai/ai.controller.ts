@@ -2,10 +2,12 @@ import type { RequestHandler } from 'express';
 import { aiChatRequestSchema, aiRecipeRequestSchema, recipeDraftRequestSchema, type CookingPlan, type FallbackChoice } from './ai.types.js';
 import { extractRecipeDraft, generateChatTurn, generateRecipeSuggestions, resolveIngredientsToEnglish, selectExternalRecipeHighlights, suggestStepTimes } from './ai.client.js';
 import { findTheMealDbIngredientNames, getTheMealDbRecipeById, listTheMealDbAreaNames, listTheMealDbRecipes, searchTheMealDbRecipes } from '../recipes/themealdb.client.js';
+import { findIngredientWordSets } from '../ingredient-words/ingredient-word.repository.js';
 import type { ExternalRecipe } from '../recipes/interfaces/ExternalRecipe.js';
 import { formatCuisineName, formatExternalRecipeExplanation, formatNoRecipeMatchReply, getFallbackOptions, hasNewPlanDetails, normalizeIngredient, parseStructuredRecipeDraft, toCommunitySourceRecipe, toExternalChatRecipe } from '../../back-end-helpers/ai-recipe.helpers.js';
 import { countMatchedIngredients, getBroaderIngredients, getIngredientWords, isSameIngredient, rankByIngredients } from '../../back-end-helpers/ingredient-match.helpers.js';
 import { getAiOfflineError, getInvalidReplyReason, isAiError, isAiOffline } from '../../back-end-helpers/ai-error.helpers.js';
+import { normalizeIngredientWord, removeIngredientWords } from '../../back-end-helpers/ingredient-word.helpers.js';
 import { keepStatedDetails } from '../../back-end-helpers/recipe-draft.helpers.js';
 import { matchesCuisine } from '../../back-end-helpers/themealdb-recipe.helpers.js';
 import { listPublishedCommunityRecipes } from '../recipes/recipe.repository.js';
@@ -189,13 +191,21 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
 
   let sourceUrl: string | null = null;
   let suggestedTimes: (number | null)[] = [];
+  let confirmedFoods: string[] = [];
 
   try {
     if (videoUrl) sourceUrl = await resolveTikTokUrl(videoUrl);
 
     const locallyParsedDraft = parseStructuredRecipeDraft(rawText);
     const importedDraft = locallyParsedDraft ? null : await extractRecipeDraft(rawText, isSpokenText);
-    const draft = locallyParsedDraft ?? keepStatedDetails(importedDraft!.draft, rawText);
+    let draft = locallyParsedDraft ?? keepStatedDetails(importedDraft!.draft, rawText);
+
+    // Only AI can list a misheard word. Ingredients that the user typed are never removed.
+    if (!locallyParsedDraft) {
+      const { notFood, food } = await findIngredientWordSets(draft.ingredients.map(({ name }) => normalizeIngredientWord(name)), response.locals.authUser?.id ?? null);
+      draft = removeIngredientWords(draft, notFood);
+      confirmedFoods = draft.ingredients.map(({ name }) => name).filter((name) => food.includes(normalizeIngredientWord(name)));
+    }
 
     suggestedTimes = await suggestStepTimes(draft.steps, spokenLines);
 
@@ -203,6 +213,7 @@ export const createRecipeDraft: RequestHandler = async (request, response, next)
       data: {
         draft,
         suggestedTimes,
+        confirmedFoods,
         sourceUrl,
         importWarning: importedDraft?.mayBeIncomplete
           ? 'Some details may be missing because the recipe importer reached its response limit. Review the ingredients and steps before saving.'

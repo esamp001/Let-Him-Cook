@@ -252,9 +252,9 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
         throw new Error(response.error?.message ?? 'Unable to create a recipe draft.');
       }
 
-      const { draft: importedDraft, suggestedTimes } = response.data;
+      const { draft: importedDraft, suggestedTimes, confirmedFoods } = response.data;
       const newDraft = clearMissingQuantities({ ...importedDraft, stepTimes: suggestedTimes, areTimesChecked: false });
-      setDraft({ ...newDraft, ingredients: addDraftDrawings(newDraft.ingredients) });
+      setDraft({ ...newDraft, ingredients: addDraftDrawings(newDraft.ingredients, confirmedFoods) });
       setSourceUrl(response.data.sourceUrl);
       setDraftPhoto(cover && { kind: 'tiktok', ...cover });
       if (response.data.importWarning) {
@@ -329,6 +329,27 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
     }
   };
 
+  // The recipe never waits for the admins, so a request that fails only shows a warning.
+  const requestNotFoodWords = async (recipe: CommunityRecipe, words: string[]) => {
+    if (words.length === 0) return;
+
+    try {
+      const apiResponse = await fetch('/api/v1/ingredient-words/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words }),
+      });
+      const response = await apiResponse.json() as ApiResponse<{ words: string[] }>;
+
+      if (!apiResponse.ok || !response.data) {
+        throw new Error(response.error?.message ?? 'Please mark them again in your next import.');
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Please mark them again in your next import.';
+      toast.warning(`${recipe.title} was saved, but the admins were not asked about ${words.map((word) => `“${word}”`).join(', ')}. ${reason}`, { duration: 8000 });
+    }
+  };
+
   const saveRecipe = async () => {
     if (!draft) return;
 
@@ -338,7 +359,7 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
       cuisine: draft.cuisine === 'any' ? null : draft.cuisine,
       cookingTimeMinutes: draft.cookingTimeMinutes,
       difficulty: draft.difficulty,
-      ingredients: draft.ingredients.filter((ingredient) => ingredient.name.trim()).map((ingredient) => ({
+      ingredients: draft.ingredients.filter((ingredient) => ingredient.name.trim() && !ingredient.isNotFood).map((ingredient) => ({
         name: ingredient.name.trim(),
         quantity: getSavedQuantity(ingredient.quantity),
         isOptional: ingredient.optional,
@@ -370,6 +391,8 @@ const MyRecipesPage = ({ recipeSource, onRecipeSourceChange, onSelectRecipe, onE
 
       // Blank steps are not saved, so their times are left out too.
       if (draft.areTimesChecked) await addDraftTimes(response.data.recipe, draft.stepTimes.filter((_, index) => draft.steps[index].trim()));
+
+      await requestNotFoodWords(response.data.recipe, draft.ingredients.filter(({ isNotFood }) => isNotFood).map(({ name }) => name));
 
       const recipe = await addDraftPhoto(response.data.recipe);
       setMyRecipes((previousRecipes) => [recipe, ...previousRecipes]);

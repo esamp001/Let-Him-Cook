@@ -124,7 +124,34 @@ const styles: Record<string, CSSProperties> = {
     borderColor: culinaryPalette.textSubtle
   },
   checkNote: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
     margin: '0 0 16px 68px',
+    fontSize: 14,
+    color: culinaryPalette.textSecondary
+  },
+  compactCheckNote: {
+    margin: '0 0 20px'
+  },
+  // A full line, so the two buttons stay side by side below it.
+  compactQuestion: {
+    flex: '1 1 100%'
+  },
+  removedWord: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+    padding: '8px 8px 8px 16px',
+    borderRadius: 12,
+    background: culinaryPalette.warmSurface
+  },
+  removedText: {
+    flex: '1 1 0',
+    minWidth: 0,
+    overflowWrap: 'anywhere',
     fontSize: 14,
     color: culinaryPalette.textSecondary
   },
@@ -156,7 +183,7 @@ const styles: Record<string, CSSProperties> = {
 };
 
 export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact, onChange, onCheckTimes, onPhotoChange, onSave, onDiscard }: RecipeDraftEditorProps) => {
-  const missingAmounts = draft.ingredients.filter(({ name, quantity }) => name.trim() && !quantity.trim()).length;
+  const missingAmounts = draft.ingredients.filter(({ name, quantity, isNotFood }) => name.trim() && !quantity.trim() && !isNotFood).length;
 
   const timedSteps = draft.stepTimes.filter((time) => time !== null).length;
 
@@ -220,7 +247,17 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
         <p style={styles.missingNote}>{`${missingAmounts} ${missingAmounts === 1 ? 'amount was' : 'amounts were'} not mentioned. Add them now, or leave them blank.`}</p>
       )}
       <p style={styles.drawingNote}>Cooking mode shows these drawings. Select one to change it.</p>
-      {draft.ingredients.map((ingredient, index) => (
+      {draft.ingredients.map((ingredient, index) => ingredient.isNotFood ? (
+        <div key={index} style={styles.removedWord}>
+          <span style={styles.removedText}>{`“${ingredient.name}” will not be saved. We’ll ask the admins to leave it out of imports.`}</span>
+          <Button
+            aria-label={`Keep ${ingredient.name}`}
+            onClick={() => updateIngredient(index, { isNotFood: false })}
+          >
+            Undo
+          </Button>
+        </div>
+      ) : (
         <div key={index}>
           <div style={styles.row}>
             <Select
@@ -272,7 +309,23 @@ export const RecipeDraftEditor = ({ draft, photo, videoUrl, isSaving, isCompact,
               style={styles.removeButton}
             />
           </div>
-          {ingredient.needsCheck && <p style={styles.checkNote}>Is this an ingredient? Remove it if not.</p>}
+          {ingredient.needsCheck && (
+            <div style={{ ...styles.checkNote, ...(isCompact ? styles.compactCheckNote : {}) }}>
+              <span style={isCompact ? styles.compactQuestion : undefined}>Is this an ingredient?</span>
+              <Button
+                aria-label={`Yes, ${ingredient.name} is an ingredient`}
+                onClick={() => updateIngredient(index, { needsCheck: false })}
+              >
+                Yes
+              </Button>
+              <Button
+                aria-label={`${ingredient.name} is not an ingredient`}
+                onClick={() => updateIngredient(index, { isNotFood: true })}
+              >
+                Not an ingredient
+              </Button>
+            </div>
+          )}
         </div>
       ))}
       <Button

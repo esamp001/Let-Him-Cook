@@ -25,3 +25,4 @@ export const accountTokenRateLimit = createRateLimit(15, 20, 'Too many attempts.
 export const aiRateLimit = createRateLimit(15, 20, 'You have sent a lot of requests to the cooking assistant. Try again in 15 minutes.');
 // Uploads and TikTok covers share one count, because both add files to R2.
 export const photoRateLimit = createRateLimit(15, 30, 'You have added a lot of photos. Try again in 15 minutes.');
+export const ingredientWordRateLimit = createRateLimit(15, 20, 'You have sent a lot of word requests. Try again in 15 minutes.');

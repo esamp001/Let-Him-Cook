@@ -129,16 +129,16 @@ export const getDrawing = (name: string, savedDrawing?: IngredientDrawingKey | n
 /**
  * Name: addDraftDrawings.
  * Returns: The draft's ingredients with the drawing to start from, and a mark on those that the user should check.
- * Parameters: ingredients, as the API returned them.
+ * Parameters: ingredients, as the API returned them; confirmedFoods, names that an admin said are food.
  * Description: Uses the AI's English name only where the real name finds nothing, such as for Tagalog names. A list without any English name was typed by the user, so nothing in it is marked.
  */
-export const addDraftDrawings = (ingredients: DraftIngredient[]): DraftIngredient[] => {
+export const addDraftDrawings = (ingredients: DraftIngredient[], confirmedFoods: string[] = []): DraftIngredient[] => {
   const isWrittenByAi = ingredients.some(({ englishName }) => englishName);
 
   return ingredients.map((ingredient) => {
     const drawing = findDrawing(ingredient.name) ?? findDrawing(ingredient.englishName ?? '');
 
-    return { ...ingredient, drawing, needsCheck: isWrittenByAi && drawing === null };
+    return { ...ingredient, drawing, needsCheck: isWrittenByAi && drawing === null && !confirmedFoods.includes(ingredient.name) };
   });
 };
 
